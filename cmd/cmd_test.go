@@ -196,3 +196,22 @@ func TestInstallAndPurge(t *testing.T) {
 		t.Error("purge não apagou exatamente o que é do txfs")
 	}
 }
+
+func TestHelpWord(t *testing.T) {
+	server := indextest.New(t)
+	t.Chdir(t.TempDir())
+	for _, sub := range newRootCmd(server.Client("")).Commands() {
+		name := sub.Name()
+		word, _, err := run(server, "", name, "help")
+		if err != nil {
+			t.Errorf("%s help: %v", name, err)
+		}
+		flag, _, _ := run(server, "", name, "--help")
+		if word != flag || !strings.Contains(word, "txfs "+name) {
+			t.Errorf("%s help difere de --help:\n%s", name, word)
+		}
+	}
+	if files, _ := os.ReadDir("."); len(files) != 0 || server.Requests != 0 {
+		t.Error("pedir ajuda executou um comando")
+	}
+}

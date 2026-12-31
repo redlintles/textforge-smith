@@ -42,7 +42,13 @@ echo "banana" | txfs exec demo_slug # baixa, se preciso, e executa
 | `txfs exec nome[@versão]` | Executa um pipeline com o `txf`, baixando-o antes se faltar. |
 | `txfs upload pasta [--dry-run]` | Confere um pipeline, abre um pull request no índice e mostra o link. |
 
-`txfs <comando> --help` mostra todas as opções.
+`txfs help` lista os comandos. Para ver a ajuda de um deles, com opções e exemplos, use qualquer uma destas formas:
+
+```sh
+txfs exec help
+txfs exec --help
+txfs help exec
+```
 
 ### Executar
 

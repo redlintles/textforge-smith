@@ -28,7 +28,7 @@ outro_pipeline = "^1.0.0"
 
 | Campo | Regra |
 |---|---|
-| `name` | Letras minúsculas, números, `_` e `-`. É o nome usado em todos os comandos e o da pasta no índice. |
+| `name` | Letras minúsculas, números, `_` e `-`. `help` é reservado. É o nome usado em todos os comandos e o da pasta no índice. |
 | `version` | Versão semântica completa, maior que a publicada. |
 | `author`, `description` | Obrigatórios. |
 | `min_version` | A versão mais antiga do TextForge que executa o pipeline. |

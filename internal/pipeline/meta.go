@@ -19,6 +19,10 @@ const (
 	TestsFile    = "tests.json"
 )
 
+// HelpWord mostra a ajuda de um subcomando (txfs exec help), então não pode ser
+// o nome de um pipeline.
+const HelpWord = "help"
+
 var nameRegex = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]*$`)
 
 // Meta é o conteúdo do meta.toml.
@@ -52,6 +56,9 @@ func ParseMeta(data []byte) (Meta, []string, error) {
 func ValidateName(name string) error {
 	if !nameRegex.MatchString(name) {
 		return fmt.Errorf("nome de pipeline inválido: %q (use letras minúsculas, números, _ e -)", name)
+	}
+	if name == HelpWord {
+		return fmt.Errorf("o nome %q é reservado pelo txfs", name)
 	}
 	return nil
 }

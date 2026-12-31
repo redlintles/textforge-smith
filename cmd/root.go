@@ -12,6 +12,7 @@ import (
 
 	"github.com/Masterminds/semver/v3"
 	"github.com/spf13/cobra"
+	"github.com/spf13/pflag"
 
 	"github.com/redlintles/textforge-smith/internal/index"
 	"github.com/redlintles/textforge-smith/internal/pipeline"
@@ -50,7 +51,27 @@ func newRootCmd(client *index.Client) *cobra.Command {
 		newExecCmd(client),
 		newUploadCmd(client),
 	)
+	for _, sub := range root.Commands() {
+		acceptHelpWord(sub)
+	}
 	return root
+}
+
+// acceptHelpWord faz `txfs <subcomando> help` valer como --help. O Cobra confere
+// os argumentos antes de executar o comando e, ao receber ErrHelp, mostra a ajuda
+// dele e termina sem erro.
+func acceptHelpWord(cmd *cobra.Command) {
+	validate := cmd.Args
+	cmd.Args = func(cmd *cobra.Command, args []string) error {
+		// Depois de --, "help" é um argumento para o txf.
+		if len(args) > 0 && args[0] == pipeline.HelpWord && cmd.ArgsLenAtDash() != 0 {
+			return pflag.ErrHelp
+		}
+		if validate == nil {
+			return nil
+		}
+		return validate(cmd, args)
+	}
 }
 
 func openProject() (*project.Project, error) {
