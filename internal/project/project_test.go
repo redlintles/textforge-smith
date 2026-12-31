@@ -46,24 +46,24 @@ func TestAddInstallsDependencies(t *testing.T) {
 	add(t, p, server, false, Spec{Name: "a"})
 
 	if got := versions(p); got != "a 0.3.0, b 1.1.0, c 1.0.0" {
-		t.Errorf("instalados: %s", got)
+		t.Errorf("installed: %s", got)
 	}
 	if got := p.Manifest.Pipelines; len(got) != 1 || got["a"].Version != "^0.3.0" {
-		t.Errorf("manifesto: %v", got)
+		t.Errorf("manifest: %v", got)
 	}
-	if data, _ := os.ReadFile(p.Path("b", "pipeline.tfb")); string(data) != "bytecode de b 1.1.0" {
+	if data, _ := os.ReadFile(p.Path("b", "pipeline.tfb")); string(data) != "bytecode of b 1.1.0" {
 		t.Errorf("b/pipeline.tfb = %q", data)
 	}
 	if _, err := os.Stat(p.Path("a", "pipeline.tft")); err == nil {
-		t.Error("o texto foi baixado sem ser pedido")
+		t.Error("the text was downloaded without being requested")
 	}
 
-	// Reabrir e sincronizar com tudo no lugar não usa a rede.
+	// Reopening and syncing with everything in place does not use the network.
 	before := server.Requests
 	p = open(t, dir)
 	changes, err := p.Sync(context.Background(), server.Client(""), SyncOptions{})
 	if err != nil || len(changes.Installed) != 0 || server.Requests != before {
-		t.Errorf("sync repetido: %v, %v, %d requisições", changes, err, server.Requests-before)
+		t.Errorf("repeated sync: %v, %v, %d requests", changes, err, server.Requests-before)
 	}
 }
 
@@ -88,7 +88,7 @@ func TestUndeclaredJoinBecomesDependency(t *testing.T) {
 	p := open(t, t.TempDir())
 	add(t, p, server, false, Spec{Name: "a"})
 	if got := versions(p); got != "a 1.0.0, b 1.0.0" {
-		t.Errorf("instalados: %s", got)
+		t.Errorf("installed: %s", got)
 	}
 }
 
@@ -104,15 +104,15 @@ func TestSharedDependency(t *testing.T) {
 	add(t, p, server, false, Spec{Name: "x"})
 	add(t, p, server, false, Spec{Name: "y"})
 	if got := versions(p); got != "base 1.0.0, x 1.0.0, y 1.0.0" {
-		t.Errorf("instalados: %s", got)
+		t.Errorf("installed: %s", got)
 	}
 
 	_, err := p.Add(context.Background(), server.Client(""), []Spec{{Name: "z"}}, false, SyncOptions{})
 	if err == nil || !strings.Contains(err.Error(), "y 1.0.0") || !strings.Contains(err.Error(), "z 1.0.0") {
-		t.Errorf("o conflito deveria citar y e z: %v", err)
+		t.Errorf("the conflict should name y and z: %v", err)
 	}
 	if _, ok := p.Manifest.Pipelines["z"]; ok {
-		t.Error("z ficou no manifesto depois da falha")
+		t.Error("z stayed in the manifest after the failure")
 	}
 }
 
@@ -123,7 +123,7 @@ func TestDependencyCycleEnds(t *testing.T) {
 	p := open(t, t.TempDir())
 	add(t, p, server, false, Spec{Name: "a"})
 	if got := versions(p); got != "a 1.0.0, b 1.0.0" {
-		t.Errorf("instalados: %s", got)
+		t.Errorf("installed: %s", got)
 	}
 }
 
@@ -136,24 +136,24 @@ func TestLockAndUpdate(t *testing.T) {
 	server.Publish("a", "1.2.0")
 	server.Publish("a", "2.0.0")
 
-	// Outra máquina, com o mesmo txfs.lock, recebe a mesma versão.
+	// Another machine with the same txfs.lock gets the same version.
 	if err := os.RemoveAll(dir + "/pipelines"); err != nil {
 		t.Fatal(err)
 	}
 	p := open(t, dir)
 	if _, err := p.Sync(ctx, server.Client(""), SyncOptions{}); err != nil || versions(p) != "a 1.0.0" {
-		t.Errorf("lock ignorado: %s, %v", versions(p), err)
+		t.Errorf("lock ignored: %s, %v", versions(p), err)
 	}
 	if _, err := p.Sync(ctx, server.Client(""), SyncOptions{Update: []string{"a"}}); err != nil || versions(p) != "a 1.2.0" {
 		t.Errorf("update: %s, %v", versions(p), err)
 	}
-	// Um commit de outro pipeline muda a ponta do índice, mas não o conteúdo.
+	// A commit of another pipeline moves the tip of the index, not the content.
 	server.Publish("a", "1.3.0")
 	add(t, p, server, false, Spec{Name: "a", Constraint: "1.3.0"})
-	server.Publish("outro", "1.0.0")
+	server.Publish("other", "1.0.0")
 	changes, err := p.Sync(ctx, server.Client(""), SyncOptions{Update: []string{"a"}})
 	if err != nil || len(changes.Installed) != 0 {
-		t.Errorf("update sem novidade: %v, %v", changes, err)
+		t.Errorf("update with nothing new: %v, %v", changes, err)
 	}
 }
 
@@ -164,24 +164,24 @@ func TestUserFilesAreProtected(t *testing.T) {
 	p := open(t, t.TempDir())
 	add(t, p, server, false, Spec{Name: "a"})
 	file := p.Path("a", "pipeline.tfb")
-	if err := os.WriteFile(file, []byte("meu"), 0o644); err != nil {
+	if err := os.WriteFile(file, []byte("mine"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 
 	if _, err := p.Sync(ctx, server.Client(""), SyncOptions{}); err == nil {
-		t.Error("sync sobrescreveu um arquivo alterado")
+		t.Error("sync overwrote a changed file")
 	}
 	if _, err := p.Remove(ctx, server.Client(""), []string{"a"}, SyncOptions{}); err == nil {
-		t.Error("remove apagou um arquivo alterado")
+		t.Error("remove deleted a changed file")
 	}
-	if data, _ := os.ReadFile(file); string(data) != "meu" {
-		t.Errorf("arquivo = %q", data)
+	if data, _ := os.ReadFile(file); string(data) != "mine" {
+		t.Errorf("file = %q", data)
 	}
 	if _, err := p.Sync(ctx, server.Client(""), SyncOptions{Force: true}); err != nil {
 		t.Error(err)
 	}
-	if data, _ := os.ReadFile(file); string(data) != "bytecode de a 1.0.0" {
-		t.Errorf("--force não restaurou: %q", data)
+	if data, _ := os.ReadFile(file); string(data) != "bytecode of a 1.0.0" {
+		t.Errorf("--force did not restore: %q", data)
 	}
 }
 
@@ -192,7 +192,7 @@ func TestRemoveKeepsSharedAndForeignFiles(t *testing.T) {
 	server.Publish("y", "1.0.0", `base = "*"`)
 	p := open(t, t.TempDir())
 	add(t, p, server, false, Spec{Name: "x"}, Spec{Name: "y"})
-	extra := p.Path("x", "saida.txt")
+	extra := p.Path("x", "output.txt")
 	if err := os.WriteFile(extra, nil, 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -204,17 +204,17 @@ func TestRemoveKeepsSharedAndForeignFiles(t *testing.T) {
 	}
 	remove("x")
 	if got := versions(p); got != "base 1.0.0, y 1.0.0" {
-		t.Errorf("depois de remover x: %s", got)
+		t.Errorf("after removing x: %s", got)
 	}
 	if _, err := os.Stat(extra); err != nil {
-		t.Error("um arquivo do usuário foi apagado")
+		t.Error("a user file was deleted")
 	}
 	remove("y")
 	if got := versions(p); got != "" {
-		t.Errorf("depois de remover y: %s", got)
+		t.Errorf("after removing y: %s", got)
 	}
 	if _, err := os.Stat(p.Path("base", "")); err == nil {
-		t.Error("a pasta de base ficou para trás")
+		t.Error("the base folder was left behind")
 	}
 }
 
@@ -229,7 +229,7 @@ func TestCorruptedDownloadIsRefused(t *testing.T) {
 		t.Fatal(err)
 	}
 	if _, err := p.Sync(context.Background(), server.Client(""), SyncOptions{}); err == nil {
-		t.Error("um arquivo com sha256 diferente foi aceito")
+		t.Error("a file with a different sha256 was accepted")
 	}
 }
 
@@ -237,7 +237,7 @@ func TestManifestTypo(t *testing.T) {
 	dir := t.TempDir()
 	os.WriteFile(dir+"/txfs.toml", []byte("[pipelines.a]\nversoin = \"1.0.0\"\n"), 0o644)
 	if _, err := Open(dir); err == nil {
-		t.Error("chave desconhecida aceita")
+		t.Error("unknown key accepted")
 	}
 }
 
@@ -254,20 +254,20 @@ func TestCheck(t *testing.T) {
 		t.Helper()
 		problems, err := p.Check(ctx)
 		if err != nil || len(problems) != len(want) {
-			t.Fatalf("problemas = %q, %v; esperado %q", problems, err, want)
+			t.Fatalf("problems = %q, %v; want %q", problems, err, want)
 		}
 		for i := range want {
 			if !strings.Contains(problems[i], want[i]) {
-				t.Errorf("problema %d = %q, esperado %q", i, problems[i], want[i])
+				t.Errorf("problem %d = %q, want %q", i, problems[i], want[i])
 			}
 		}
 	}
 	expect()
 	os.Remove(p.Path("a", "meta.toml"))
-	os.WriteFile(p.Path("b", "pipeline.tfb"), []byte("meu"), 0o644)
-	expect("falta a/meta.toml", "b/pipeline.tfb é diferente")
+	os.WriteFile(p.Path("b", "pipeline.tfb"), []byte("mine"), 0o644)
+	expect("missing a/meta.toml", "b/pipeline.tfb differs")
 	if server.Requests != before {
-		t.Error("check usou a rede")
+		t.Error("check used the network")
 	}
 
 	if _, err := p.Sync(ctx, server.Client(""), SyncOptions{Force: true}); err != nil {
@@ -275,9 +275,9 @@ func TestCheck(t *testing.T) {
 	}
 	expect()
 	p.Manifest.Pipelines["a"] = Requirement{Version: "^1.0.0", Text: true}
-	expect("falta a/pipeline.tft", "falta b/pipeline.tft")
+	expect("missing a/pipeline.tft", "missing b/pipeline.tft")
 	p.Manifest.Pipelines["a"] = Requirement{Version: "^2.0.0"}
-	expect("não atende")
+	expect("does not satisfy")
 	delete(p.Manifest.Pipelines, "a")
-	expect("a está no txfs.lock", "b está no txfs.lock")
+	expect("a is in txfs.lock", "b is in txfs.lock")
 }

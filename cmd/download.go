@@ -10,12 +10,13 @@ import (
 func newDownloadCmd(client *index.Client) *cobra.Command {
 	var text, force bool
 	cmd := &cobra.Command{
-		Use:   "download nome[@versão]...",
-		Short: "Baixa pipelines e suas dependências para a pasta pipelines",
-		Long: `Baixa pipelines e suas dependências para a pasta pipelines e os anota no
-txfs.toml. Para refazer a pasta com o que já está anotado, use txfs install.
+		Use:   "download name[@version]...",
+		Short: "Download pipelines and their dependencies into the pipelines folder",
+		Long: `Downloads pipelines and their dependencies into the pipelines folder and
+records them in txfs.toml. To rebuild the folder from what is already recorded,
+use txfs install.
 
-Só o bytecode é baixado; --text traz também a versão em texto.`,
+Only the bytecode is downloaded; --text also brings the text version.`,
 		Example: `  txfs download demo_slug
   txfs download demo_slug@0.1.0 --text`,
 		Args: cobra.MinimumNArgs(1),
@@ -40,7 +41,7 @@ Só o bytecode é baixado; --text traz também a versão em texto.`,
 			return printInstalledLimitations(cmd.ErrOrStderr(), p, changes)
 		},
 	}
-	cmd.Flags().BoolVarP(&text, "text", "t", false, "baixar também a versão em texto (pipeline.tft)")
-	cmd.Flags().BoolVar(&force, "force", false, "sobrescrever arquivos alterados por você")
+	cmd.Flags().BoolVarP(&text, "text", "t", false, "also download the text version (pipeline.tft)")
+	cmd.Flags().BoolVar(&force, "force", false, "overwrite files you changed")
 	return cmd
 }

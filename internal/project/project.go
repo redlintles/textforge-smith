@@ -16,14 +16,14 @@ import (
 	"github.com/redlintles/textforge-smith/internal/pipeline"
 )
 
-// Project é a pasta de trabalho do txfs.
+// Project is the working folder of txfs.
 type Project struct {
 	Dir      string
 	Manifest Manifest
 	Lock     map[string]Entry
 }
 
-// Open lê o txfs.toml e o txfs.lock de dir. Os que faltam contam como vazios.
+// Open reads txfs.toml and txfs.lock from dir. Missing ones count as empty.
 func Open(dir string) (*Project, error) {
 	manifest, err := loadManifest(filepath.Join(dir, ManifestFile))
 	if err != nil {
@@ -36,7 +36,7 @@ func Open(dir string) (*Project, error) {
 	return &Project{Dir: dir, Manifest: manifest, Lock: entries}, nil
 }
 
-// Init cria o txfs.toml, se faltar, e a pasta pipelines.
+// Init creates txfs.toml, if missing, and the pipelines folder.
 func (p *Project) Init() (created bool, err error) {
 	if err := os.MkdirAll(filepath.Join(p.Dir, PipelinesDir), 0o755); err != nil {
 		return false, err
@@ -50,12 +50,12 @@ func (p *Project) Init() (created bool, err error) {
 	return true, saveManifest(path, p.Manifest)
 }
 
-// Path é o caminho de um arquivo de um pipeline.
+// Path is the path of a file of a pipeline.
 func (p *Project) Path(name, file string) string {
 	return filepath.Join(p.Dir, PipelinesDir, name, file)
 }
 
-// Meta lê o meta.toml de um pipeline da pasta pipelines.
+// Meta reads the meta.toml of a pipeline in the pipelines folder.
 func (p *Project) Meta(name string) (pipeline.Meta, error) {
 	data, err := os.ReadFile(p.Path(name, pipeline.MetaFile))
 	if err != nil {
@@ -68,28 +68,28 @@ func (p *Project) Meta(name string) (pipeline.Meta, error) {
 	return meta, meta.CheckIdentity(name)
 }
 
-// Spec é um pedido da linha de comando: nome ou nome@versão.
+// Spec is a request from the command line: name or name@version.
 type Spec struct {
 	Name       string
-	Constraint string // vazio quando não informado
+	Constraint string // empty when not given
 }
 
-// SyncOptions ajusta o Sync.
+// SyncOptions adjusts Sync.
 type SyncOptions struct {
-	// Update lista pipelines cuja versão no lock deve ser esquecida.
+	// Update lists pipelines whose version in the lock must be forgotten.
 	Update []string
-	// Force permite sobrescrever arquivos alterados ou criados pelo usuário.
+	// Force allows overwriting files changed or created by the user.
 	Force bool
 }
 
-// Changes é o que um Sync fez no disco.
+// Changes is what a Sync did on disk.
 type Changes struct {
 	Installed []Entry
 	Removed   []Entry
 }
 
-// Add inclui pipelines no manifesto e sincroniza. Sem versão, usa a mais nova e
-// grava ^versão, que aceita atualizações compatíveis.
+// Add puts pipelines in the manifest and syncs. Without a version, it uses the
+// newest and records ^version, which accepts compatible updates.
 func (p *Project) Add(ctx context.Context, source Source, specs []Spec, text bool, opts SyncOptions) (Changes, error) {
 	previous := maps.Clone(p.Manifest.Pipelines)
 	var latest []string
@@ -101,8 +101,8 @@ func (p *Project) Add(ctx context.Context, source Source, specs []Spec, text boo
 		case !exists:
 			req.Version = "*"
 			latest = append(latest, spec.Name)
-			// Uma dependência já instalada não deve prender o pedido na
-			// versão antiga dela.
+			// A dependency already installed must not hold the request back
+			// at its old version.
 			opts.Update = append(opts.Update, spec.Name)
 		}
 		req.Text = req.Text || text
@@ -122,13 +122,13 @@ func (p *Project) Add(ctx context.Context, source Source, specs []Spec, text boo
 	return changes, err
 }
 
-// Remove tira pipelines do manifesto e apaga os que ninguém mais usa.
+// Remove takes pipelines out of the manifest and deletes those nothing else uses.
 func (p *Project) Remove(ctx context.Context, source Source, names []string, opts SyncOptions) (Changes, error) {
 	previous := maps.Clone(p.Manifest.Pipelines)
 	for _, name := range names {
 		if _, ok := p.Manifest.Pipelines[name]; !ok {
 			p.Manifest.Pipelines = previous
-			return Changes{}, fmt.Errorf("%s não está no %s", name, ManifestFile)
+			return Changes{}, fmt.Errorf("%s is not in %s", name, ManifestFile)
 		}
 		delete(p.Manifest.Pipelines, name)
 	}
@@ -139,13 +139,13 @@ func (p *Project) Remove(ctx context.Context, source Source, names []string, opt
 	return changes, err
 }
 
-// Sync deixa a pasta pipelines igual ao que o manifesto pede.
+// Sync makes the pipelines folder match what the manifest asks for.
 func (p *Project) Sync(ctx context.Context, source Source, opts SyncOptions) (Changes, error) {
 	return p.sync(ctx, source, opts, func(map[string]Entry) {})
 }
 
-// sync resolve, baixa tudo para a memória e só então toca no disco: uma falha
-// de rede ou um conflito não deixa o projeto pela metade.
+// sync resolves, downloads everything into memory and only then touches the disk: a
+// network failure or a conflict does not leave the project half done.
 func (p *Project) sync(ctx context.Context, source Source, opts SyncOptions, beforeSave func(map[string]Entry)) (Changes, error) {
 	locked := maps.Clone(p.Lock)
 	for _, name := range opts.Update {
@@ -160,7 +160,7 @@ func (p *Project) sync(ctx context.Context, source Source, opts SyncOptions, bef
 	downloads := map[string]map[string][]byte{}
 	for _, name := range slices.Sorted(maps.Keys(resolved)) {
 		entry := resolved[name]
-		// Reaproveita os hashes quando a versão escolhida é a mesma do lock.
+		// Reuse the hashes when the chosen version is the one in the lock.
 		if old := p.Lock[name]; entry.Files == nil && old.Commit == entry.Commit && old.Version == entry.Version {
 			entry.Files = old.Files
 			resolved[name] = entry
@@ -181,7 +181,7 @@ func (p *Project) sync(ctx context.Context, source Source, opts SyncOptions, bef
 		}
 		resolved[name] = entry
 		if maps.Equal(entry.Files, p.Lock[name].Files) && p.intact(entry) {
-			continue // mesmo conteúdo num commit mais novo do índice
+			continue // same content in a newer commit of the index
 		}
 		downloads[name] = files
 		changes.Installed = append(changes.Installed, entry)
@@ -223,14 +223,14 @@ func wantedFiles(entry Entry) []string {
 	if entry.Text {
 		files = append(files, pipeline.TextFile)
 	}
-	// Pipelines antigos não têm README; só cobramos o que foi instalado.
+	// Old pipelines have no README; require only what was installed.
 	if _, ok := entry.Files[pipeline.ReadmeFile]; ok {
 		files = append(files, pipeline.ReadmeFile)
 	}
 	return files
 }
 
-// intact diz se todos os arquivos necessários estão no disco como no lock.
+// intact tells whether every needed file is on disk as in the lock.
 func (p *Project) intact(entry Entry) bool {
 	for _, file := range wantedFiles(entry) {
 		data, err := os.ReadFile(p.Path(entry.Name, file))
@@ -241,8 +241,8 @@ func (p *Project) intact(entry Entry) bool {
 	return true
 }
 
-// guard protege o trabalho do usuário: recusa mexer em arquivos que o txfs não
-// instalou ou que mudaram desde então.
+// guard protects the user's work: it refuses to touch files that txfs did not
+// install or that changed since then.
 func (p *Project) guard(name string, force bool) error {
 	if force {
 		return nil
@@ -256,7 +256,7 @@ func (p *Project) guard(name string, force bool) error {
 			return err
 		}
 		if p.Lock[name].Files[file] != hash(data) {
-			return fmt.Errorf("%s foi criado ou alterado por você; use --force para descartá-lo", p.Path(name, file))
+			return fmt.Errorf("you created or changed %s; use --force to discard it", p.Path(name, file))
 		}
 	}
 	return nil
@@ -278,7 +278,7 @@ func fetch(ctx context.Context, source Source, entry Entry) (map[string][]byte, 
 			return nil, err
 		}
 		if want, known := entry.Files[file]; known && want != hash(data) {
-			return nil, fmt.Errorf("%s/%s não confere com o sha256 do %s", entry.Name, file, LockFile)
+			return nil, fmt.Errorf("%s/%s does not match the sha256 in %s", entry.Name, file, LockFile)
 		}
 		files[file] = data
 	}
@@ -294,7 +294,7 @@ func (p *Project) install(entry Entry, files map[string][]byte) error {
 			return err
 		}
 	}
-	// Um pipeline.tft da versão anterior não pode sobrar ao lado da nova.
+	// A pipeline.tft from the previous version must not remain next to the new one.
 	for file := range p.Lock[entry.Name].Files {
 		if _, kept := files[file]; kept {
 			continue
@@ -306,8 +306,8 @@ func (p *Project) install(entry Entry, files map[string][]byte) error {
 	return nil
 }
 
-// uninstall apaga só os arquivos instalados. A pasta fica se houver outros,
-// como a saída de um wtf.
+// uninstall deletes only the installed files. The folder stays if it has others,
+// such as the output of a wtf.
 func (p *Project) uninstall(entry Entry) error {
 	for file := range entry.Files {
 		if err := os.Remove(p.Path(entry.Name, file)); err != nil && !errors.Is(err, fs.ErrNotExist) {

@@ -13,9 +13,9 @@ func newInstallCmd(client *index.Client) *cobra.Command {
 	var force bool
 	cmd := &cobra.Command{
 		Use:   "install",
-		Short: "Refaz a pasta pipelines a partir do txfs.toml e do txfs.lock",
-		Long: `Refaz a pasta pipelines com tudo o que o txfs.toml pede, nas versões exatas do
-txfs.lock, e confere o resultado. Só baixa o que falta.`,
+		Short: "Rebuild the pipelines folder from txfs.toml and txfs.lock",
+		Long: `Rebuilds the pipelines folder with everything txfs.toml asks for, in the exact
+versions of txfs.lock, and checks the result. It downloads only what is missing.`,
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			p, err := openProject()
@@ -30,17 +30,17 @@ txfs.lock, e confere o resultado. Só baixa o que falta.`,
 			return reportCheck(cmd, p)
 		},
 	}
-	cmd.Flags().BoolVar(&force, "force", false, "sobrescrever arquivos alterados por você")
+	cmd.Flags().BoolVar(&force, "force", false, "overwrite files you changed")
 	return cmd
 }
 
 func newCheckCmd() *cobra.Command {
 	return &cobra.Command{
 		Use:   "check",
-		Short: "Confere se a pasta pipelines está como o txfs.lock diz",
-		Long: `Confere, sem usar a rede nem alterar nada, se o txfs.lock atende ao txfs.toml e
-se cada arquivo instalado é idêntico ao publicado. Termina com código 1 se achar
-algum problema; txfs install conserta.`,
+		Short: "Check that the pipelines folder matches txfs.lock",
+		Long: `Checks, without using the network or changing anything, that txfs.lock satisfies
+txfs.toml and that every installed file is identical to the published one. Exits
+with status 1 if it finds a problem; txfs install fixes it.`,
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			p, err := openProject()
@@ -61,8 +61,8 @@ func reportCheck(cmd *cobra.Command, p *project.Project) error {
 		fmt.Fprintln(cmd.OutOrStdout(), "-", problem)
 	}
 	if len(problems) > 0 {
-		return fmt.Errorf("problemas encontrados: %d; rode txfs install (com --force para descartar alterações suas)", len(problems))
+		return fmt.Errorf("problems found: %d; run txfs install (with --force to discard your changes)", len(problems))
 	}
-	fmt.Fprintf(cmd.OutOrStdout(), "tudo certo, pipelines instalados: %d\n", len(p.Lock))
+	fmt.Fprintf(cmd.OutOrStdout(), "all good, installed pipelines: %d\n", len(p.Lock))
 	return nil
 }

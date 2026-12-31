@@ -10,8 +10,8 @@ import (
 func newRemoveCmd(client *index.Client) *cobra.Command {
 	var force bool
 	cmd := &cobra.Command{
-		Use:   "remove nome...",
-		Short: "Remove pipelines e as dependências que ninguém mais usa",
+		Use:   "remove name...",
+		Short: "Remove pipelines and the dependencies nothing else uses",
 		Args:  cobra.MinimumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			p, err := openProject()
@@ -26,6 +26,6 @@ func newRemoveCmd(client *index.Client) *cobra.Command {
 			return nil
 		},
 	}
-	cmd.Flags().BoolVar(&force, "force", false, "apagar mesmo os arquivos alterados por você")
+	cmd.Flags().BoolVar(&force, "force", false, "delete even files you changed")
 	return cmd
 }

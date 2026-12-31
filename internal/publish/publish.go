@@ -1,4 +1,4 @@
-// Package publish confere um pipeline local e o prepara para o índice.
+// Package publish checks a local pipeline and prepares it for the index.
 package publish
 
 import (
@@ -20,20 +20,20 @@ import (
 	"github.com/redlintles/textforge-smith/internal/txf"
 )
 
-// testCase é um item do tests.json. Os ponteiros distinguem um campo ausente
-// (nil) de um texto vazio, que é um teste válido.
+// testCase is an item of tests.json. The pointers tell a missing field (nil) from
+// an empty text, which is a valid test.
 type testCase struct {
 	Start    *string `json:"start"`
 	Expected *string `json:"expected"`
 }
 
-// Prepare valida o pipeline de dir, gera o bytecode, roda os testes e devolve
-// o que deve ser enviado. Nada em dir é alterado.
+// Prepare validates the pipeline in dir, compiles it, runs its tests and returns
+// what should be sent. Nothing in dir changes.
 //
-// O trabalho acontece numa pasta temporária montada como o índice, com as
-// dependências baixadas dele. Assim o bytecode, que embute os pipelines
-// chamados por ppjn, nunca carrega uma cópia local que só existe na máquina de
-// quem publica.
+// The work happens in a temporary folder laid out like the index, with the
+// dependencies downloaded from it. That way the bytecode, which embeds the
+// pipelines called by ppjn, never carries a local copy that exists only on the
+// publisher's machine.
 func Prepare(ctx context.Context, dir string, source project.Source, runner txf.Runner) (index.Submission, pipeline.Meta, error) {
 	fail := func(err error) (index.Submission, pipeline.Meta, error) {
 		return index.Submission{}, pipeline.Meta{}, err
@@ -52,13 +52,13 @@ func Prepare(ctx context.Context, dir string, source project.Source, runner txf.
 		return fail(err)
 	}
 	if len(unknown) > 0 {
-		return fail(fmt.Errorf("%s: chaves desconhecidas: %s", pipeline.MetaFile, strings.Join(unknown, ", ")))
+		return fail(fmt.Errorf("%s: unknown keys: %s", pipeline.MetaFile, strings.Join(unknown, ", ")))
 	}
 	if err := errors.Join(meta.Validate(), checkJoins(meta, string(files[pipeline.TextFile]))); err != nil {
 		return fail(fmt.Errorf("%s:\n%w", pipeline.MetaFile, err))
 	}
 	if len(bytes.TrimSpace(files[pipeline.ReadmeFile])) == 0 {
-		return fail(fmt.Errorf("%s está vazio", pipeline.ReadmeFile))
+		return fail(fmt.Errorf("%s is empty", pipeline.ReadmeFile))
 	}
 	cases, err := parseTests(files[pipeline.TestsFile])
 	if err != nil {
@@ -91,27 +91,27 @@ func Prepare(ctx context.Context, dir string, source project.Source, runner txf.
 		Name:    meta.Name,
 		Version: meta.Version,
 		Files:   files,
-		Body: fmt.Sprintf("%s\n\n- Autor: %s\n- TextForge mínimo: %s\n- Modo de leitura: %s\n- Testes: %d de %d passaram\n\nEnviado com `txfs upload`.",
+		Body: fmt.Sprintf("%s\n\n- Author: %s\n- Minimum TextForge: %s\n- Read mode: %s\n- Tests: %d of %d passed\n\nSent with `txfs upload`.",
 			meta.Description, meta.Author, meta.MinVersion, meta.ReadMode.Describe(), len(cases), len(cases)),
 	}, meta, nil
 }
 
-// checkJoins exige que cada ppjn aponte para outro pipeline do índice e que
-// ele esteja declarado em [dependencies].
+// checkJoins requires every ppjn to point to another pipeline of the index that is
+// declared in [dependencies].
 func checkJoins(meta pipeline.Meta, text string) error {
 	var errs []error
 	for _, path := range pipeline.Joins(text) {
 		name, ok := pipeline.JoinTarget(path)
 		if !ok {
-			errs = append(errs, fmt.Errorf("ppjn %q não aponta para um pipeline do índice; use ../<nome>/%s", path, pipeline.BytecodeFile))
+			errs = append(errs, fmt.Errorf("ppjn %q does not point to a pipeline of the index; use ../<name>/%s", path, pipeline.BytecodeFile))
 			continue
 		}
 		if name == meta.Name {
-			errs = append(errs, fmt.Errorf("ppjn %q aponta para o próprio pipeline", path))
+			errs = append(errs, fmt.Errorf("ppjn %q points to the pipeline itself", path))
 			continue
 		}
 		if _, declared := meta.Dependencies[name]; !declared {
-			errs = append(errs, fmt.Errorf("ppjn usa %s, que falta em [dependencies]", name))
+			errs = append(errs, fmt.Errorf("ppjn uses %s, which is missing from [dependencies]", name))
 		}
 	}
 	return errors.Join(errs...)
@@ -122,24 +122,24 @@ func parseTests(data []byte) ([]testCase, error) {
 	decoder := json.NewDecoder(bytes.NewReader(data))
 	decoder.DisallowUnknownFields()
 	if err := decoder.Decode(&cases); err != nil {
-		return nil, fmt.Errorf("lendo %s: %w", pipeline.TestsFile, err)
+		return nil, fmt.Errorf("reading %s: %w", pipeline.TestsFile, err)
 	}
 	if _, err := decoder.Token(); !errors.Is(err, io.EOF) {
-		return nil, fmt.Errorf("%s tem conteúdo depois da lista", pipeline.TestsFile)
+		return nil, fmt.Errorf("%s has content after the list", pipeline.TestsFile)
 	}
 	if len(cases) == 0 {
-		return nil, fmt.Errorf("%s precisa de ao menos um teste", pipeline.TestsFile)
+		return nil, fmt.Errorf("%s needs at least one test", pipeline.TestsFile)
 	}
 	for i, test := range cases {
 		if test.Start == nil || test.Expected == nil {
-			return nil, fmt.Errorf("%s: o teste %d precisa de start e expected", pipeline.TestsFile, i+1)
+			return nil, fmt.Errorf("%s: test %d needs start and expected", pipeline.TestsFile, i+1)
 		}
 	}
 	return cases, nil
 }
 
-// checkNewVersion impede republicar ou voltar uma versão: quem já baixou
-// aquele número precisa continuar recebendo o mesmo conteúdo.
+// checkNewVersion prevents republishing or lowering a version: whoever already
+// downloaded that number must keep getting the same content.
 func checkNewVersion(ctx context.Context, source project.Source, meta pipeline.Meta) error {
 	current, err := source.Find(ctx, meta.Name, func(*semver.Version) bool { return true })
 	if errors.Is(err, index.ErrNotFound) {
@@ -150,7 +150,7 @@ func checkNewVersion(ctx context.Context, source project.Source, meta pipeline.M
 	}
 	published := semver.MustParse(current.Meta.Version)
 	if !semver.MustParse(meta.Version).GreaterThan(published) {
-		return fmt.Errorf("%s já está na versão %s no índice; aumente o version do %s", meta.Name, published, pipeline.MetaFile)
+		return fmt.Errorf("%s is already at version %s in the index; raise version in %s", meta.Name, published, pipeline.MetaFile)
 	}
 	return nil
 }
@@ -164,10 +164,10 @@ func build(ctx context.Context, stage string, meta pipeline.Meta, source []byte,
 		deps.Manifest.Pipelines[name] = project.Requirement{Version: constraint, Text: true}
 	}
 	if _, err := deps.Sync(ctx, idx, project.SyncOptions{}); err != nil {
-		return "", "", fmt.Errorf("baixando as dependências: %w", err)
+		return "", "", fmt.Errorf("downloading the dependencies: %w", err)
 	}
 	if _, cyclic := deps.Lock[meta.Name]; cyclic {
-		return "", "", fmt.Errorf("dependência circular: uma dependência de %s depende dele", meta.Name)
+		return "", "", fmt.Errorf("circular dependency: a dependency of %s depends on it", meta.Name)
 	}
 
 	text = deps.Path(meta.Name, pipeline.TextFile)
@@ -184,16 +184,16 @@ func build(ctx context.Context, stage string, meta pipeline.Meta, source []byte,
 	return text, bytecode, runner.Compile(ctx, text, bytecode)
 }
 
-// runTests roda cada caso no texto e no bytecode e junta todas as falhas.
+// runTests runs each case on the text and on the bytecode and joins all failures.
 func runTests(ctx context.Context, runner txf.Runner, meta pipeline.Meta, cases []testCase, files ...string) error {
 	var errs []error
 	for i, test := range cases {
 		for _, file := range files {
 			got, err := runner.RunText(ctx, file, meta.ReadMode, *test.Start)
 			if err != nil {
-				errs = append(errs, fmt.Errorf("teste %d (%s): %w", i+1, filepath.Base(file), err))
+				errs = append(errs, fmt.Errorf("test %d (%s): %w", i+1, filepath.Base(file), err))
 			} else if got != *test.Expected {
-				errs = append(errs, fmt.Errorf("teste %d (%s): entrada %q\n  esperado %q\n  obtido   %q",
+				errs = append(errs, fmt.Errorf("test %d (%s): input %q\n  expected %q\n  got      %q",
 					i+1, filepath.Base(file), *test.Start, *test.Expected, got))
 			}
 		}

@@ -1,4 +1,4 @@
-// Package txf executa o binário do TextForge instalado na máquina.
+// Package txf runs the TextForge binary installed on the machine.
 package txf
 
 import (
@@ -16,23 +16,23 @@ import (
 	"github.com/redlintles/textforge-smith/internal/pipeline"
 )
 
-// EnvBinary permite apontar para um txf fora do PATH.
+// EnvBinary points to a txf outside the PATH.
 const EnvBinary = "TXFS_TXF"
 
-// Runner é um txf encontrado na máquina.
+// Runner is a txf found on the machine.
 type Runner struct {
 	Path string
 }
 
-// ExitError é o código de saída de um txf que falhou. O txf já escreveu a
-// explicação no stderr.
+// ExitError is the exit status of a txf that failed. txf has already written the
+// explanation to stderr.
 type ExitError struct {
 	Code int
 }
 
-func (e *ExitError) Error() string { return fmt.Sprintf("txf terminou com código %d", e.Code) }
+func (e *ExitError) Error() string { return fmt.Sprintf("txf exited with status %d", e.Code) }
 
-// Find procura o binário em TXFS_TXF e depois no PATH.
+// Find looks for the binary in TXFS_TXF and then in the PATH.
 func Find() (Runner, error) {
 	name := os.Getenv(EnvBinary)
 	if name == "" {
@@ -40,12 +40,12 @@ func Find() (Runner, error) {
 	}
 	path, err := exec.LookPath(name)
 	if err != nil {
-		return Runner{}, fmt.Errorf("binário do TextForge não encontrado (%w); instale com: cargo install textforge --features cli", err)
+		return Runner{}, fmt.Errorf("TextForge binary not found (%w); install it with: cargo install textforge --features cli", err)
 	}
 	return Runner{Path: path}, nil
 }
 
-// Version lê a saída de `txf --version`, como "txf 0.4.0".
+// Version reads the output of `txf --version`, like "txf 0.4.0".
 func (r Runner) Version(ctx context.Context) (*semver.Version, error) {
 	out, err := r.output(ctx, "", "--version")
 	if err != nil {
@@ -53,47 +53,47 @@ func (r Runner) Version(ctx context.Context) (*semver.Version, error) {
 	}
 	fields := strings.Fields(out)
 	if len(fields) == 0 {
-		return nil, errors.New("txf --version não mostrou uma versão")
+		return nil, errors.New("txf --version did not print a version")
 	}
 	return semver.NewVersion(fields[len(fields)-1])
 }
 
-// Require falha se o txf instalado for mais antigo que o min_version.
+// Require fails if the installed txf is older than min_version.
 func (r Runner) Require(ctx context.Context, meta pipeline.Meta) error {
 	minimum, err := semver.NewVersion(meta.MinVersion)
 	if err != nil {
-		return fmt.Errorf("min_version %q de %s: %w", meta.MinVersion, meta.Name, err)
+		return fmt.Errorf("min_version %q of %s: %w", meta.MinVersion, meta.Name, err)
 	}
 	installed, err := r.Version(ctx)
 	if err != nil {
 		return err
 	}
 	if installed.LessThan(minimum) {
-		return fmt.Errorf("%s precisa do TextForge %s ou mais novo e o instalado é %s; atualize com: cargo install textforge --features cli",
+		return fmt.Errorf("%s needs TextForge %s or newer and %s is installed; update it with: cargo install textforge --features cli",
 			meta.Name, minimum, installed)
 	}
 	return nil
 }
 
-// Check valida um pipeline sem executá-lo.
+// Check validates a pipeline without running it.
 func (r Runner) Check(ctx context.Context, file string) error {
 	_, err := r.output(ctx, "", "check", file)
 	return err
 }
 
-// Compile gera o bytecode de um pipeline em texto.
+// Compile turns a text pipeline into bytecode.
 func (r Runner) Compile(ctx context.Context, source, target string) error {
 	_, err := r.output(ctx, "", "compile", source, "-o", target)
 	return err
 }
 
-// RunText executa um pipeline sobre input e devolve o resultado. Ignora o
-// .txfrc da pasta atual, para que o teste dê o mesmo resultado em toda máquina.
+// RunText runs a pipeline on input and returns the result. It ignores the .txfrc
+// of the current folder, so that a test gives the same result on every machine.
 func (r Runner) RunText(ctx context.Context, file string, mode pipeline.ReadMode, input string) (string, error) {
 	return r.output(ctx, input, "--no-rc", "-f", file, "-r", string(mode))
 }
 
-// output roda o txf e devolve o stdout; em caso de falha, o erro traz o stderr.
+// output runs txf and returns its stdout; on failure, the error carries stderr.
 func (r Runner) output(ctx context.Context, input string, args ...string) (string, error) {
 	var stdout, stderr bytes.Buffer
 	cmd := exec.CommandContext(ctx, r.Path, args...)
@@ -105,9 +105,9 @@ func (r Runner) output(ctx context.Context, input string, args ...string) (strin
 	return stdout.String(), nil
 }
 
-// Exec roda o txf ligado diretamente à entrada e à saída recebidas, sem guardar
-// o texto na memória. Não usa contexto: no Ctrl-C o terminal avisa o txf, e nós
-// só esperamos que ele termine.
+// Exec runs txf connected directly to the given input and output, without holding
+// the text in memory. It takes no context: on Ctrl-C the terminal tells txf, and
+// we only wait for it to finish.
 func (r Runner) Exec(stdin io.Reader, stdout, stderr io.Writer, args ...string) error {
 	cmd := exec.Command(r.Path, args...)
 	cmd.Stdin, cmd.Stdout, cmd.Stderr = stdin, stdout, stderr
@@ -115,7 +115,7 @@ func (r Runner) Exec(stdin io.Reader, stdout, stderr io.Writer, args ...string) 
 	var exit *exec.ExitError
 	if errors.As(err, &exit) {
 		code := exit.ExitCode()
-		if code < 0 { // morto por um sinal
+		if code < 0 { // killed by a signal
 			code = 1
 		}
 		return &ExitError{Code: code}

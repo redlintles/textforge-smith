@@ -12,24 +12,24 @@ func TestReadModeValidate(t *testing.T) {
 	}
 	for mode, valid := range cases {
 		if err := mode.Validate(); (err == nil) != valid {
-			t.Errorf("%q: válido = %v, erro = %v", mode, valid, err)
+			t.Errorf("%q: valid = %v, error = %v", mode, valid, err)
 		}
 	}
 }
 
 func TestJoins(t *testing.T) {
-	source := `// ppjn ../comentario/pipeline.tfb;
-# ppjn ../comentario/pipeline.tfb;
-ppjn ../a/pipeline.tfb; // ppjn ../comentario/pipeline.tfb;
+	source := `// ppjn ../comment/pipeline.tfb;
+# ppjn ../comment/pipeline.tfb;
+ppjn ../a/pipeline.tfb; // ppjn ../comment/pipeline.tfb;
 iter 2 times ppjn "../b/pipeline.tft";
-atb 'ppjn ../texto/pipeline.tfb;';
-atb "aspas \" ppjn x;";
+atb 'ppjn ../text/pipeline.tfb;';
+atb "quotes \" ppjn x;";
 atb http://x;
 tbs; ppjn '../c/pipeline.tfb';
 `
 	want := []string{"../a/pipeline.tfb", "../b/pipeline.tft", "../c/pipeline.tfb"}
 	if got := Joins(source); !slices.Equal(got, want) {
-		t.Errorf("Joins = %q, esperado %q", got, want)
+		t.Errorf("Joins = %q, want %q", got, want)
 	}
 }
 
@@ -37,7 +37,7 @@ func TestJoinTarget(t *testing.T) {
 	cases := map[string]string{
 		"../demo_slug/pipeline.tfb":   "demo_slug",
 		"./../demo_slug/pipeline.tft": "demo_slug",
-		"../demo_slug/outro.tft":      "",
+		"../demo_slug/other.tft":      "",
 		"../../x/pipeline.tfb":        "",
 		"lib.tft":                     "",
 		"/etc/x/pipeline.tfb":         "",
@@ -46,7 +46,7 @@ func TestJoinTarget(t *testing.T) {
 	for path, want := range cases {
 		name, ok := JoinTarget(path)
 		if ok != (want != "") || (ok && name != want) {
-			t.Errorf("JoinTarget(%q) = %q, %v; esperado %q", path, name, ok, want)
+			t.Errorf("JoinTarget(%q) = %q, %v; want %q", path, name, ok, want)
 		}
 	}
 }
@@ -61,30 +61,30 @@ read_mode = "line"
 limitations = []
 typo = 1
 [dependencies]
-outro = "^1.0.0"
+other = "^1.0.0"
 `)
 	meta, unknown, err := ParseMeta(data)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if err := meta.Validate(); err != nil {
-		t.Errorf("meta válido recusado: %v", err)
+		t.Errorf("valid meta rejected: %v", err)
 	}
 	if !slices.Equal(unknown, []string{"typo"}) {
-		t.Errorf("desconhecidas = %q", unknown)
+		t.Errorf("unknown = %q", unknown)
 	}
 
-	for _, limitations := range [][]string{nil, {""}, {"duas\nlinhas"}, {"cor \x1b[31m"}} {
+	for _, limitations := range [][]string{nil, {""}, {"two\nlines"}, {"color \x1b[31m"}} {
 		invalid := meta
 		invalid.Limitations = limitations
 		if invalid.Validate() == nil {
-			t.Errorf("limitations %q aceito", limitations)
+			t.Errorf("limitations %q accepted", limitations)
 		}
 	}
 
-	meta.Name = "../fuga"
+	meta.Name = "../escape"
 	meta.Version = "1.0"
 	if err := meta.Validate(); err == nil {
-		t.Error("meta inválido aceito")
+		t.Error("invalid meta accepted")
 	}
 }
