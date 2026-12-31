@@ -19,36 +19,45 @@ import (
 
 func newExecCmd(client *index.Client) *cobra.Command {
 	var (
-		input, output, readMode string
-		text                    bool
+		name, input, output, readMode string
+		text                          bool
 	)
 	cmd := &cobra.Command{
-		Use:   "exec nome[@versão] [-- opções do txf]",
+		Use:   "exec -p nome[@versão] [-f arquivo] [-o saída] [-- opções do txf]",
 		Short: "Executa um pipeline, baixando-o antes se preciso",
 		Long: `Executa um pipeline com o binário txf instalado, no modo de leitura que o
 meta.toml dele pede. Se não estiver na pasta pipelines, ele é baixado e anotado
 no txfs.toml, como em txfs download.
 
-Lê a entrada padrão e escreve na saída padrão, a menos que -i e -o digam outra
-coisa. O que vier depois de -- vai direto para o txf. O código de saída é o do
-próprio txf.`,
-		Example: `  echo "banana" | txfs exec demo_slug
-  txfs exec demo_slug -i entrada.txt -o saida.txt
-  txfs exec demo_slug -i entrada.txt -- --debug`,
+Sem -f, lê a entrada padrão; sem -o, escreve na saída padrão. O nome também pode
+vir sem -p (txfs exec demo_slug), e -i é o mesmo que -f.
+
+O que vier depois de -- vai direto para o txf. O código de saída é o do próprio
+txf.`,
+		Example: `  txfs exec -p demo_slug -f entrada.txt -o saida.txt
+  echo "banana" | txfs exec -p demo_slug
+  txfs exec -p demo_slug -f entrada.txt -- --debug`,
 		Args: func(cmd *cobra.Command, args []string) error {
 			own := len(args)
 			if dash := cmd.ArgsLenAtDash(); dash >= 0 {
 				own = dash
 			}
+			if name != "" {
+				own++
+			}
 			if own != 1 {
-				return errors.New("informe exatamente um pipeline (opções do txf vão depois de --)")
+				return errors.New("informe exatamente um pipeline, como em txfs exec -p demo_slug (opções do txf vão depois de --)")
 			}
 			return nil
 		},
 		RunE: func(cmd *cobra.Command, args []string) error {
 			// As mensagens vão para o stderr: o stdout é só do resultado.
 			log := cmd.ErrOrStderr()
-			spec, err := parseSpec(args[0])
+			extra := args // o que veio depois de --
+			if name == "" {
+				name, extra = args[0], args[1:]
+			}
+			spec, err := parseSpec(name)
 			if err != nil {
 				return err
 			}
@@ -83,11 +92,15 @@ próprio txf.`,
 			if output != "" {
 				txfArgs = append(txfArgs, "--output", output)
 			}
-			txfArgs = append(txfArgs, args[1:]...)
+			txfArgs = append(txfArgs, extra...)
 			return runner.Exec(cmd.InOrStdin(), cmd.OutOrStdout(), log, txfArgs...)
 		},
 	}
-	cmd.Flags().StringVarP(&input, "input", "i", "", "arquivo de entrada (padrão: entrada padrão)")
+	cmd.Flags().StringVarP(&name, "pipeline", "p", "", "pipeline a executar: nome ou nome@versão")
+	// Duas flags na mesma variável: -i é a letra que o próprio txf usa.
+	cmd.Flags().StringVarP(&input, "file", "f", "", "arquivo de entrada (padrão: entrada padrão)")
+	cmd.Flags().StringVarP(&input, "input", "i", "", "o mesmo que --file")
+	cmd.MarkFlagsMutuallyExclusive("file", "input")
 	cmd.Flags().StringVarP(&output, "output", "o", "", "arquivo de saída (padrão: saída padrão)")
 	cmd.Flags().StringVarP(&readMode, "read-mode", "r", "", "trocar o modo de leitura do pipeline: all, line ou chunk-N")
 	cmd.Flags().BoolVarP(&text, "text", "t", false, "executar a versão em texto em vez do bytecode")

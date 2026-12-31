@@ -215,3 +215,37 @@ func TestHelpWord(t *testing.T) {
 		t.Error("pedir ajuda executou um comando")
 	}
 }
+
+func TestExecForms(t *testing.T) {
+	needTxf(t)
+	server := indextest.New(t)
+	server.Commit("a", map[string][]byte{
+		"meta.toml":    []byte("name = \"a\"\nread_mode = \"all\"\n" + metaStart),
+		"pipeline.tfb": []byte("ate '!';\n"),
+	})
+	t.Chdir(t.TempDir())
+	os.WriteFile("in.txt", []byte("oi"), 0o644)
+
+	for _, args := range [][]string{
+		{"exec", "-p", "a", "-f", "in.txt", "-o", "out.txt"},
+		{"exec", "a", "-i", "in.txt", "-o", "out.txt"},
+		{"exec", "-p", "a@1.0.0", "-f", "in.txt", "--", "-o", "out.txt"},
+		{"exec", "a", "-f", "in.txt", "--", "-o", "out.txt"},
+	} {
+		os.Remove("out.txt")
+		_, _, err := run(server, "", args...)
+		if data, _ := os.ReadFile("out.txt"); err != nil || string(data) != "oi!" {
+			t.Errorf("%v: %q, %v", args, data, err)
+		}
+	}
+	for _, args := range [][]string{
+		{"exec"},
+		{"exec", "-p", "a", "a"},
+		{"exec", "--", "a"},
+		{"exec", "-p", "a", "-f", "in.txt", "-i", "in.txt"},
+	} {
+		if _, _, err := run(server, "", args...); err == nil {
+			t.Errorf("%v: aceito", args)
+		}
+	}
+}

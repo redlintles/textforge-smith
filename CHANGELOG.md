@@ -7,6 +7,7 @@ O projeto segue o [versionamento semântico](https://semver.org/lang/pt-BR/).
 Primeira versão completa.
 
 - Comandos `init`, `download`, `install`, `check`, `update`, `remove`, `purge`, `list`, `info`, `exec` e `upload`.
+- `txfs exec -p <pipeline> -f <arquivo> -o <saída>`, com o nome também aceito sem `-p`.
 - `txfs <comando> help` mostra a ajuda do comando, como `--help`.
 - `txfs.toml` com os pipelines pedidos e `txfs.lock` com as versões exatas.
 - Dependências entre pipelines, declaradas em `[dependencies]` e conferidas contra as instruções `ppjn`.

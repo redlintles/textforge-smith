@@ -21,9 +21,9 @@ O binário vai para a pasta `bin` do `go env GOPATH`, que precisa estar no seu `
 ## Começo rápido
 
 ```sh
-txfs list --remote                  # o que existe no índice
-txfs info demo_slug                 # detalhes, com o modo de leitura
-echo "banana" | txfs exec demo_slug # baixa, se preciso, e executa
+txfs list --remote                     # o que existe no índice
+txfs info demo_slug                    # detalhes, com o modo de leitura
+echo "banana" | txfs exec -p demo_slug # baixa, se preciso, e executa
 ```
 
 ## Comandos
@@ -39,7 +39,7 @@ echo "banana" | txfs exec demo_slug # baixa, se preciso, e executa
 | `txfs purge` | Apaga o `txfs.toml`, o `txfs.lock` e a pasta `pipelines`, depois de confirmar. |
 | `txfs list [--remote]` | Lista os instalados ou os do índice. |
 | `txfs info nome[@versão]` | Mostra o `meta.toml` de um pipeline do índice. |
-| `txfs exec nome[@versão]` | Executa um pipeline com o `txf`, baixando-o antes se faltar. |
+| `txfs exec -p nome[@versão] [-f arquivo] [-o saída]` | Executa um pipeline com o `txf`, baixando-o antes se faltar. |
 | `txfs upload pasta [--dry-run]` | Confere um pipeline, abre um pull request no índice e mostra o link. |
 
 `txfs help` lista os comandos. Para ver a ajuda de um deles, com opções e exemplos, use qualquer uma destas formas:
@@ -52,12 +52,15 @@ txfs help exec
 
 ### Executar
 
-`exec` lê a entrada padrão e escreve na saída padrão. Use `-i` e `-o` para arquivos, e `--` para passar opções direto ao `txf`:
+Sem `-f`, `exec` lê a entrada padrão; sem `-o`, escreve na saída padrão. O que vier depois de `--` vai direto para o `txf`:
 
 ```sh
-txfs exec demo_slug -i entrada.txt -o saida.txt
-txfs exec demo_slug -i entrada.txt -- --debug
+txfs exec -p demo_slug -f entrada.txt -o saida.txt
+echo "banana" | txfs exec -p demo_slug
+txfs exec -p demo_slug -f entrada.txt -- --debug
 ```
+
+O nome também pode vir sem `-p` (`txfs exec demo_slug`), e `-i` é o mesmo que `-f`. Atenção: no `txf`, `-f` é o pipeline; no `txfs`, é o arquivo de entrada.
 
 O modo de leitura vem do `meta.toml`. Trocá-lo com `--read-mode` funciona, mas mostra um aviso. O código de saída é o do `txf`; erros do próprio `txfs` usam o código 1.
 
