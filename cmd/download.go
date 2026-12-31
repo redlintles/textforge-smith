@@ -10,16 +10,15 @@ import (
 func newDownloadCmd(client *index.Client) *cobra.Command {
 	var text, force bool
 	cmd := &cobra.Command{
-		Use:   "download [nome[@versão]...]",
+		Use:   "download nome[@versão]...",
 		Short: "Baixa pipelines e suas dependências para a pasta pipelines",
 		Long: `Baixa pipelines e suas dependências para a pasta pipelines e os anota no
-txfs.toml. Sem nomes, baixa tudo o que o txfs.toml pede, nas versões do
-txfs.lock.
+txfs.toml. Para refazer a pasta com o que já está anotado, use txfs install.
 
 Só o bytecode é baixado; --text traz também a versão em texto.`,
 		Example: `  txfs download demo_slug
-  txfs download demo_slug@0.1.0 --text
-  txfs download`,
+  txfs download demo_slug@0.1.0 --text`,
+		Args: cobra.MinimumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			p, err := openProject()
 			if err != nil {
@@ -32,12 +31,6 @@ Só o bytecode é baixado; --text traz também a versão em texto.`,
 					return err
 				}
 				specs = append(specs, spec)
-			}
-			if len(specs) == 0 && text {
-				// Sem nomes, --text vale para todos os pipelines do manifesto.
-				for name := range p.Manifest.Pipelines {
-					specs = append(specs, project.Spec{Name: name})
-				}
 			}
 			changes, err := p.Add(cmd.Context(), client, specs, text, project.SyncOptions{Force: force})
 			if err != nil {

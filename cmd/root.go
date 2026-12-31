@@ -40,8 +40,11 @@ func newRootCmd(client *index.Client) *cobra.Command {
 	root.AddCommand(
 		newInitCmd(),
 		newDownloadCmd(client),
+		newInstallCmd(client),
+		newCheckCmd(),
 		newUpdateCmd(client),
 		newRemoveCmd(client),
+		newPurgeCmd(),
 		newListCmd(client),
 		newInfoCmd(client),
 		newExecCmd(client),

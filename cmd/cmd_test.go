@@ -141,3 +141,58 @@ func TestExecReadModeAndExitCode(t *testing.T) {
 		t.Errorf("falha: %v, %q", err, stderr)
 	}
 }
+
+func TestInstallAndPurge(t *testing.T) {
+	server := indextest.New(t)
+	server.Publish("a", "1.0.0")
+	t.Chdir(t.TempDir())
+	must := func(args ...string) string {
+		t.Helper()
+		out, _, err := run(server, "", args...)
+		if err != nil {
+			t.Fatalf("%v: %v", args, err)
+		}
+		return out
+	}
+	exists := func(path string) bool {
+		_, err := os.Stat(path)
+		return err == nil
+	}
+
+	// Sem txfs.toml, uma pasta pipelines não é do txfs.
+	os.MkdirAll("pipelines/alheio", 0o755)
+	must("purge", "--yes", "--force")
+	if !exists("pipelines/alheio") {
+		t.Fatal("purge apagou uma pasta que não é do txfs")
+	}
+
+	must("download", "a")
+	os.RemoveAll("pipelines")
+	if _, _, err := run(server, "", "check"); err == nil {
+		t.Error("check aceitou uma pasta vazia")
+	}
+	if out := must("install"); !strings.Contains(out, "tudo certo") {
+		t.Errorf("install: %q", out)
+	}
+	must("check")
+
+	os.WriteFile("pipelines/a/nota.txt", nil, 0o644)
+	if _, _, err := run(server, "s\n", "purge"); err == nil || !strings.Contains(err.Error(), "nota.txt") {
+		t.Errorf("purge com arquivo do usuário: %v", err)
+	}
+	for _, answer := range []string{"", "n\n"} {
+		if _, _, err := run(server, answer, "purge", "--force"); err == nil {
+			t.Errorf("purge aceitou a resposta %q", answer)
+		}
+	}
+	if !exists("pipelines/a/nota.txt") || !exists("txfs.toml") {
+		t.Fatal("purge apagou sem confirmação")
+	}
+	os.WriteFile("fica.txt", nil, 0o644)
+	if _, _, err := run(server, "s\n", "purge", "--force"); err != nil {
+		t.Fatal(err)
+	}
+	if exists("pipelines") || exists("txfs.toml") || exists("txfs.lock") || !exists("fica.txt") {
+		t.Error("purge não apagou exatamente o que é do txfs")
+	}
+}

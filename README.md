@@ -31,13 +31,16 @@ echo "banana" | txfs exec demo_slug # baixa, se preciso, e executa
 | Comando | O que faz |
 |---|---|
 | `txfs init` | Cria o `txfs.toml` e a pasta `pipelines` na pasta atual. É opcional: `download` e `exec` também os criam. |
-| `txfs download [nome[@versão]...]` | Baixa pipelines e dependências. Sem nomes, baixa tudo o que o `txfs.toml` pede. `--text` traz também o `pipeline.tft`. |
+| `txfs download nome[@versão]...` | Baixa pipelines e dependências e os anota no `txfs.toml`. `--text` traz também o `pipeline.tft`. |
+| `txfs install` | Refaz a pasta `pipelines` a partir do `txfs.toml` e do `txfs.lock` e confere o resultado. |
+| `txfs check` | Confere os arquivos instalados, sem rede e sem alterar nada. |
 | `txfs update [nome...]` | Troca as versões travadas pelas mais novas que o `txfs.toml` aceita. |
 | `txfs remove nome...` | Remove pipelines e as dependências que sobraram sem uso. |
+| `txfs purge` | Apaga o `txfs.toml`, o `txfs.lock` e a pasta `pipelines`, depois de confirmar. |
 | `txfs list [--remote]` | Lista os instalados ou os do índice. |
 | `txfs info nome[@versão]` | Mostra o `meta.toml` de um pipeline do índice. |
 | `txfs exec nome[@versão]` | Executa um pipeline com o `txf`, baixando-o antes se faltar. |
-| `txfs upload pasta [--dry-run]` | Confere um pipeline e abre um pull request no índice. |
+| `txfs upload pasta [--dry-run]` | Confere um pipeline, abre um pull request no índice e mostra o link. |
 
 `txfs <comando> --help` mostra todas as opções.
 
@@ -54,12 +57,22 @@ O modo de leitura vem do `meta.toml`. Trocá-lo com `--read-mode` funciona, mas 
 
 > Um pipeline pode ler e gravar arquivos no seu computador (`wtf`, `apf`, `ppf`, `inf`). Antes de executar um de alguém que você não conhece, baixe-o com `--text` e leia o `pipeline.tft`.
 
+### Refazer e conferir
+
+Ao clonar um projeto que já tem `txfs.toml` e `txfs.lock`, rode `txfs install`: ele baixa as mesmas versões e confere o sha256 de cada arquivo. `txfs check` só confere e termina com código 1 se achar um problema, o que serve para scripts e CI.
+
+### Apagar tudo
+
+`txfs purge` lista o que vai apagar e pede confirmação (`--yes` a dispensa). Se houver em `pipelines` arquivos criados ou alterados por você, ele para e os mostra; `--force` os apaga também. Não dá para desfazer.
+
 ### Publicar
 
 ```sh
 txfs upload meu_pipeline --dry-run  # só confere
 txfs upload meu_pipeline            # confere e abre o pull request
 ```
+
+Todo pipeline entra no índice por pull request. O `upload` só abre o pull request e mostra o link; a versão fica disponível depois que ele for revisado e aceito.
 
 O formato da pasta e tudo o que é conferido estão em [docs/formato.md](docs/formato.md). O token do GitHub vem de `GITHUB_TOKEN`, de `GH_TOKEN` ou do `gh auth login`.
 
@@ -87,7 +100,7 @@ text = true          # opcional: baixar também o pipeline.tft
 | `~1.2.0` | de 1.2.0 até antes de 1.3.0 |
 | `*` | qualquer uma |
 
-Guarde `txfs.toml` e `txfs.lock` no git. A pasta `pipelines` pode ficar de fora: `txfs download` a refaz igual. O `txfs` regrava o `txfs.toml` a cada mudança, e comentários seus nele se perdem.
+Guarde `txfs.toml` e `txfs.lock` no git. A pasta `pipelines` pode ficar de fora: `txfs install` a refaz igual. O `txfs` regrava o `txfs.toml` a cada mudança, e comentários seus nele se perdem.
 
 O `txfs` não sobrescreve nem apaga um pipeline que você criou ou alterou dentro de `pipelines`, a menos que receba `--force`.
 

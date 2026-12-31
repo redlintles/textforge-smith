@@ -240,3 +240,44 @@ func TestManifestTypo(t *testing.T) {
 		t.Error("chave desconhecida aceita")
 	}
 }
+
+func TestCheck(t *testing.T) {
+	ctx := context.Background()
+	server := indextest.New(t)
+	server.Publish("b", "1.0.0")
+	server.Publish("a", "1.0.0", `b = "^1.0.0"`)
+	p := open(t, t.TempDir())
+	add(t, p, server, false, Spec{Name: "a"})
+
+	before := server.Requests
+	expect := func(want ...string) {
+		t.Helper()
+		problems, err := p.Check(ctx)
+		if err != nil || len(problems) != len(want) {
+			t.Fatalf("problemas = %q, %v; esperado %q", problems, err, want)
+		}
+		for i := range want {
+			if !strings.Contains(problems[i], want[i]) {
+				t.Errorf("problema %d = %q, esperado %q", i, problems[i], want[i])
+			}
+		}
+	}
+	expect()
+	os.Remove(p.Path("a", "meta.toml"))
+	os.WriteFile(p.Path("b", "pipeline.tfb"), []byte("meu"), 0o644)
+	expect("falta a/meta.toml", "b/pipeline.tfb é diferente")
+	if server.Requests != before {
+		t.Error("check usou a rede")
+	}
+
+	if _, err := p.Sync(ctx, server.Client(""), SyncOptions{Force: true}); err != nil {
+		t.Fatal(err)
+	}
+	expect()
+	p.Manifest.Pipelines["a"] = Requirement{Version: "^1.0.0", Text: true}
+	expect("falta a/pipeline.tft", "falta b/pipeline.tft")
+	p.Manifest.Pipelines["a"] = Requirement{Version: "^2.0.0"}
+	expect("não atende")
+	delete(p.Manifest.Pipelines, "a")
+	expect("a está no txfs.lock", "b está no txfs.lock")
+}

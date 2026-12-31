@@ -109,7 +109,7 @@ func loadStrict(path string, into any) error {
 }
 
 func saveManifest(path string, manifest Manifest) error {
-	return saveTOML(path, "# Pipelines usados por este projeto. Baixe todos com: txfs download\n\n", manifest)
+	return saveTOML(path, "# Pipelines usados por este projeto. Baixe todos com: txfs install\n\n", manifest)
 }
 
 func saveLock(path string, entries map[string]Entry) error {

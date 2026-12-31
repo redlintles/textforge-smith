@@ -81,7 +81,7 @@ O bytecode **embute** os pipelines que usa, na versão que existia quando foi pu
 5. Se o pipeline passa no `txf check` e compila, com as dependências baixadas do índice.
 6. Se todos os testes passam no texto e no bytecode.
 
-Só então o pull request é aberto. A versão fica disponível quando ele entra na `main`.
+Só então o pull request é aberto e o link aparece no terminal. Pipelines novos e versões novas entram no índice só assim, e ficam disponíveis quando o pull request é revisado e aceito na `main`.
 
 ## Versões antigas
 

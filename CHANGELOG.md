@@ -6,7 +6,7 @@ O projeto segue o [versionamento semântico](https://semver.org/lang/pt-BR/).
 
 Primeira versão completa.
 
-- Comandos `init`, `download`, `update`, `remove`, `list`, `info`, `exec` e `upload`.
+- Comandos `init`, `download`, `install`, `check`, `update`, `remove`, `purge`, `list`, `info`, `exec` e `upload`.
 - `txfs.toml` com os pipelines pedidos e `txfs.lock` com as versões exatas.
 - Dependências entre pipelines, declaradas em `[dependencies]` e conferidas contra as instruções `ppjn`.
 - Campo `read_mode` no `meta.toml`, usado por `exec` e obrigatório em `upload`.

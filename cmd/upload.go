@@ -22,7 +22,8 @@ func newUploadCmd(client *index.Client) *cobra.Command {
 		Use:   "upload pasta",
 		Short: "Confere um pipeline e abre um pull request no índice",
 		Long: `Confere um pipeline, gera o bytecode a partir do texto, roda os testes e abre
-um pull request no índice. A versão fica disponível quando ele for aceito.
+um pull request no índice, mostrando o link. Nada entra no índice direto: a
+versão fica disponível quando o pull request for revisado e aceito.
 
 A pasta precisa ter meta.toml, pipeline.tft e tests.json. Também vale o nome de
 um pipeline da pasta pipelines. Sem permissão de escrita no índice, o envio passa
