@@ -1,42 +1,52 @@
 package cmd
 
 import (
-	"context"
 	"fmt"
-	"os"
-	"time"
+	"maps"
+	"slices"
+	"text/tabwriter"
 
-	"github.com/redlintles/textforge-smith/internal/data"
-	"github.com/redlintles/textforge-smith/internal/github"
+	"github.com/Masterminds/semver/v3"
 	"github.com/spf13/cobra"
+
+	"github.com/redlintles/textforge-smith/internal/index"
 )
 
-var pipeline string
+func newInfoCmd(client *index.Client) *cobra.Command {
+	return &cobra.Command{
+		Use:   "info nome[@versão]",
+		Short: "Mostra informações sobre um pipeline do índice",
+		Args:  cobra.ExactArgs(1),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			spec, err := parseSpec(args[0])
+			if err != nil {
+				return err
+			}
+			accept := func(*semver.Version) bool { return true }
+			if spec.Constraint != "" {
+				constraint, err := semver.NewConstraint(spec.Constraint)
+				if err != nil {
+					return err
+				}
+				accept = constraint.Check
+			}
+			release, err := client.Find(cmd.Context(), spec.Name, accept)
+			if err != nil {
+				return err
+			}
 
-var infoCmd = &cobra.Command{
-	Use:   "info",
-	Short: "Mostra informações sobre um pipeline",
-	RunE: func(cmd *cobra.Command, args []string) error {
-
-		ctx, cancel := context.WithTimeout(context.Background(), time.Second*5)
-
-		defer cancel()
-
-		var result data.PipelineInfo
-
-		result, err := github.GetPipelineInfo(ctx, pipeline, os.Getenv("GITHUB_TOKEN"))
-
-		fmt.Printf("Getting info about %s pipeline: \n ", pipeline)
-		fmt.Printf("\t Name: %s\n", result.Name)
-		fmt.Printf("\t Author: %s\n", result.Author)
-		fmt.Printf("\t Description: %s\n", result.Description)
-		fmt.Printf("\t Min Version: %s\n", result.MinVersion)
-		fmt.Printf("\t Version: %s\n", result.Version)
-
-		if err != nil {
-
-			fmt.Println(err)
-		}
-		return nil
-	},
+			meta := release.Meta
+			table := tabwriter.NewWriter(cmd.OutOrStdout(), 0, 0, 2, ' ', 0)
+			fmt.Fprintf(table, "Nome:\t%s\n", meta.Name)
+			fmt.Fprintf(table, "Versão:\t%s\n", meta.Version)
+			fmt.Fprintf(table, "Autor:\t%s\n", meta.Author)
+			fmt.Fprintf(table, "Descrição:\t%s\n", meta.Description)
+			fmt.Fprintf(table, "TextForge mínimo:\t%s\n", meta.MinVersion)
+			fmt.Fprintf(table, "Modo de leitura:\t%s\n", meta.ReadMode.Describe())
+			for _, name := range slices.Sorted(maps.Keys(meta.Dependencies)) {
+				fmt.Fprintf(table, "Depende de:\t%s %s\n", name, meta.Dependencies[name])
+			}
+			return table.Flush()
+		},
+	}
 }

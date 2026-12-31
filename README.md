@@ -1,1 +1,110 @@
-Textforge Smith
+# TextForge Smith
+
+`txfs` é o gerenciador de pipelines do [TextForge](https://crates.io/crates/textforge). Ele baixa pipelines do [índice](https://github.com/redlintles/textforge-smith-index), resolve as dependências entre eles, executa-os no modo de leitura certo e publica os seus.
+
+## Instalação
+
+Você precisa do Go 1.27.5 ou mais novo e, para `exec` e `upload`, do binário do TextForge:
+
+```sh
+cargo install textforge --features cli
+```
+
+A partir de uma cópia deste repositório:
+
+```sh
+go install ./cmd/txfs
+```
+
+O binário vai para a pasta `bin` do `go env GOPATH`, que precisa estar no seu `PATH`.
+
+## Começo rápido
+
+```sh
+txfs list --remote                  # o que existe no índice
+txfs info demo_slug                 # detalhes, com o modo de leitura
+echo "banana" | txfs exec demo_slug # baixa, se preciso, e executa
+```
+
+## Comandos
+
+| Comando | O que faz |
+|---|---|
+| `txfs init` | Cria o `txfs.toml` e a pasta `pipelines` na pasta atual. É opcional: `download` e `exec` também os criam. |
+| `txfs download [nome[@versão]...]` | Baixa pipelines e dependências. Sem nomes, baixa tudo o que o `txfs.toml` pede. `--text` traz também o `pipeline.tft`. |
+| `txfs update [nome...]` | Troca as versões travadas pelas mais novas que o `txfs.toml` aceita. |
+| `txfs remove nome...` | Remove pipelines e as dependências que sobraram sem uso. |
+| `txfs list [--remote]` | Lista os instalados ou os do índice. |
+| `txfs info nome[@versão]` | Mostra o `meta.toml` de um pipeline do índice. |
+| `txfs exec nome[@versão]` | Executa um pipeline com o `txf`, baixando-o antes se faltar. |
+| `txfs upload pasta [--dry-run]` | Confere um pipeline e abre um pull request no índice. |
+
+`txfs <comando> --help` mostra todas as opções.
+
+### Executar
+
+`exec` lê a entrada padrão e escreve na saída padrão. Use `-i` e `-o` para arquivos, e `--` para passar opções direto ao `txf`:
+
+```sh
+txfs exec demo_slug -i entrada.txt -o saida.txt
+txfs exec demo_slug -i entrada.txt -- --debug
+```
+
+O modo de leitura vem do `meta.toml`. Trocá-lo com `--read-mode` funciona, mas mostra um aviso. O código de saída é o do `txf`; erros do próprio `txfs` usam o código 1.
+
+> Um pipeline pode ler e gravar arquivos no seu computador (`wtf`, `apf`, `ppf`, `inf`). Antes de executar um de alguém que você não conhece, baixe-o com `--text` e leia o `pipeline.tft`.
+
+### Publicar
+
+```sh
+txfs upload meu_pipeline --dry-run  # só confere
+txfs upload meu_pipeline            # confere e abre o pull request
+```
+
+O formato da pasta e tudo o que é conferido estão em [docs/formato.md](docs/formato.md). O token do GitHub vem de `GITHUB_TOKEN`, de `GH_TOKEN` ou do `gh auth login`.
+
+## Arquivos do projeto
+
+O `txfs` trabalha sempre na pasta em que foi chamado:
+
+```text
+txfs.toml       o que você pediu, como um package.json
+txfs.lock       as versões exatas escolhidas, com commit e sha256
+pipelines/      os arquivos baixados
+```
+
+```toml
+[pipelines.demo_slug]
+version = "^0.1.0"
+text = true          # opcional: baixar também o pipeline.tft
+```
+
+| `version` | Aceita |
+|---|---|
+| `0.1.0` | só essa versão |
+| `^0.1.0` | de 0.1.0 até antes de 0.2.0 |
+| `^1.2.0` | de 1.2.0 até antes de 2.0.0 |
+| `~1.2.0` | de 1.2.0 até antes de 1.3.0 |
+| `*` | qualquer uma |
+
+Guarde `txfs.toml` e `txfs.lock` no git. A pasta `pipelines` pode ficar de fora: `txfs download` a refaz igual. O `txfs` regrava o `txfs.toml` a cada mudança, e comentários seus nele se perdem.
+
+O `txfs` não sobrescreve nem apaga um pipeline que você criou ou alterou dentro de `pipelines`, a menos que receba `--force`.
+
+## Variáveis de ambiente
+
+| Variável | Uso |
+|---|---|
+| `GITHUB_TOKEN`, `GH_TOKEN` | Publicar. Para baixar é opcional e aumenta o limite de requisições do GitHub, que sem token é de 60 por hora. |
+| `TXFS_TXF` | Caminho de um `txf` fora do `PATH`. |
+
+O `txfs` não lê arquivos `.env`.
+
+## Desenvolvimento
+
+```sh
+go test ./...   # os testes que executam pipelines são pulados sem o txf
+go vet ./...
+```
+
+[docs/arquitetura.md](docs/arquitetura.md) explica como o código se divide e o porquê de cada decisão. As mudanças de cada versão estão no [CHANGELOG.md](CHANGELOG.md).
