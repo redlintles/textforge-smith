@@ -25,7 +25,7 @@ func newUploadCmd(client *index.Client) *cobra.Command {
 um pull request no índice, mostrando o link. Nada entra no índice direto: a
 versão fica disponível quando o pull request for revisado e aceito.
 
-A pasta precisa ter meta.toml, pipeline.tft e tests.json. Também vale o nome de
+A pasta precisa ter meta.toml, README.md, pipeline.tft e tests.json. Também vale o nome de
 um pipeline da pasta pipelines. Sem permissão de escrita no índice, o envio passa
 por um fork na sua conta.
 

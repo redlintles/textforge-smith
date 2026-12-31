@@ -37,14 +37,14 @@ func writePipeline(t *testing.T, dir, meta, text, tests string) {
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	for name, content := range map[string]string{"meta.toml": meta, "pipeline.tft": text, "tests.json": tests} {
+	for name, content := range map[string]string{"meta.toml": meta, "pipeline.tft": text, "tests.json": tests, "README.md": "# Teste\n"} {
 		if err := os.WriteFile(filepath.Join(dir, name), []byte(content), 0o644); err != nil {
 			t.Fatal(err)
 		}
 	}
 }
 
-const metaStart = "version = \"1.0.0\"\nauthor = \"a\"\ndescription = \"d\"\nmin_version = \"0.4.0\"\n"
+const metaStart = "version = \"1.0.0\"\nauthor = \"a\"\ndescription = \"d\"\nmin_version = \"0.4.0\"\nlimitations = [\"só para testes\"]\n"
 
 // Publica dois pipelines, um usando o outro por ppjn, e executa o resultado.
 func TestUploadThenExec(t *testing.T) {
@@ -60,7 +60,7 @@ func TestUploadThenExec(t *testing.T) {
 				files[file] = data
 			}
 		}
-		if len(files) != 4 {
+		if len(files) != 5 {
 			t.Fatalf("o pull request de %s tem %d arquivos", name, len(files))
 		}
 		server.Commit(name, files)
@@ -247,5 +247,44 @@ func TestExecForms(t *testing.T) {
 		if _, _, err := run(server, "", args...); err == nil {
 			t.Errorf("%v: aceito", args)
 		}
+	}
+}
+
+func TestLimitationsAndReadme(t *testing.T) {
+	needTxf(t)
+	server := indextest.New(t)
+	server.Commit("a", map[string][]byte{
+		"meta.toml":    []byte("name = \"a\"\nread_mode = \"all\"\n" + metaStart),
+		"pipeline.tfb": []byte("ate '!';\n"),
+		"README.md":    []byte("# A\n\ncor \x1b[31m\n"),
+	})
+	server.Publish("antigo", "1.0.0") // sem README nem limitações
+	t.Chdir(t.TempDir())
+	const warning = "só para testes"
+
+	if _, stderr, err := run(server, "", "download", "a", "antigo"); err != nil || strings.Count(stderr, warning) != 1 {
+		t.Errorf("download: %q, %v", stderr, err)
+	}
+	if _, err := os.Stat("pipelines/a/README.md"); err != nil {
+		t.Error(err)
+	}
+	if out, _, err := run(server, "", "check"); err != nil {
+		t.Errorf("check: %q, %v", out, err)
+	}
+	out, stderr, err := run(server, "x", "exec", "-p", "a")
+	if err != nil || out != "x!" || strings.Count(stderr, warning) != 1 {
+		t.Errorf("exec: %q, %q, %v", out, stderr, err)
+	}
+	if out, stderr, err := run(server, "x", "exec", "-p", "a", "-q"); err != nil || out != "x!" || stderr != "" {
+		t.Errorf("exec -q: %q, %q, %v", out, stderr, err)
+	}
+	if out, _, err := run(server, "", "info", "a"); err != nil || !strings.Contains(out, warning) {
+		t.Errorf("info: %q, %v", out, err)
+	}
+	if out, _, err := run(server, "", "info", "a", "--readme"); err != nil || out != "# A\n\ncor [31m\n" {
+		t.Errorf("info --readme: %q, %v", out, err)
+	}
+	if _, _, err := run(server, "", "info", "antigo", "--readme"); err == nil {
+		t.Error("info --readme inventou um README")
 	}
 }

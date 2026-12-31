@@ -40,7 +40,7 @@ func Prepare(ctx context.Context, dir string, source project.Source, runner txf.
 	}
 
 	files := map[string][]byte{}
-	for _, name := range []string{pipeline.MetaFile, pipeline.TextFile, pipeline.TestsFile} {
+	for _, name := range []string{pipeline.MetaFile, pipeline.TextFile, pipeline.TestsFile, pipeline.ReadmeFile} {
 		data, err := os.ReadFile(filepath.Join(dir, name))
 		if err != nil {
 			return fail(err)
@@ -56,6 +56,9 @@ func Prepare(ctx context.Context, dir string, source project.Source, runner txf.
 	}
 	if err := errors.Join(meta.Validate(), checkJoins(meta, string(files[pipeline.TextFile]))); err != nil {
 		return fail(fmt.Errorf("%s:\n%w", pipeline.MetaFile, err))
+	}
+	if len(bytes.TrimSpace(files[pipeline.ReadmeFile])) == 0 {
+		return fail(fmt.Errorf("%s está vazio", pipeline.ReadmeFile))
 	}
 	cases, err := parseTests(files[pipeline.TestsFile])
 	if err != nil {

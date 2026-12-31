@@ -9,6 +9,7 @@ import (
 	"os"
 	"os/exec"
 	"strings"
+	"unicode"
 
 	"github.com/Masterminds/semver/v3"
 	"github.com/spf13/cobra"
@@ -107,6 +108,41 @@ func printChanges(w io.Writer, changes project.Changes) {
 		fmt.Fprintln(w, "nada a fazer")
 	}
 }
+
+// printLimitations avisa o que o pipeline não faz, segundo o autor.
+func printLimitations(w io.Writer, meta pipeline.Meta) {
+	if len(meta.Limitations) == 0 {
+		return
+	}
+	fmt.Fprintf(w, "limitações de %s %s:\n", meta.Name, meta.Version)
+	for _, text := range meta.Limitations {
+		fmt.Fprintln(w, "  -", oneLine(text))
+	}
+}
+
+func printInstalledLimitations(w io.Writer, p *project.Project, changes project.Changes) error {
+	for _, entry := range changes.Installed {
+		meta, err := p.Meta(entry.Name)
+		if err != nil {
+			return err
+		}
+		printLimitations(w, meta)
+	}
+	return nil
+}
+
+// printable tira caracteres de controle de um texto vindo do índice. Sem isso,
+// um pipeline poderia mandar comandos ao terminal de quem só pediu informações.
+func printable(text string) string {
+	return strings.Map(func(r rune) rune {
+		if unicode.IsControl(r) && r != '\n' && r != '\t' {
+			return -1
+		}
+		return r
+	}, text)
+}
+
+func oneLine(text string) string { return strings.Join(strings.Fields(printable(text)), " ") }
 
 func envToken() string {
 	for _, name := range []string{"GITHUB_TOKEN", "GH_TOKEN"} {

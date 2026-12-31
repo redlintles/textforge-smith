@@ -38,7 +38,7 @@ echo "banana" | txfs exec -p demo_slug # baixa, se preciso, e executa
 | `txfs remove nome...` | Remove pipelines e as dependências que sobraram sem uso. |
 | `txfs purge` | Apaga o `txfs.toml`, o `txfs.lock` e a pasta `pipelines`, depois de confirmar. |
 | `txfs list [--remote]` | Lista os instalados ou os do índice. |
-| `txfs info nome[@versão]` | Mostra o `meta.toml` de um pipeline do índice. |
+| `txfs info nome[@versão]` | Mostra o `meta.toml` de um pipeline do índice, com as limitações. `--readme` mostra o README dele. |
 | `txfs exec -p nome[@versão] [-f arquivo] [-o saída]` | Executa um pipeline com o `txf`, baixando-o antes se faltar. |
 | `txfs upload pasta [--dry-run]` | Confere um pipeline, abre um pull request no índice e mostra o link. |
 
@@ -63,6 +63,17 @@ txfs exec -p demo_slug -f entrada.txt -- --debug
 O nome também pode vir sem `-p` (`txfs exec demo_slug`), e `-i` é o mesmo que `-f`. Atenção: no `txf`, `-f` é o pipeline; no `txfs`, é o arquivo de entrada.
 
 O modo de leitura vem do `meta.toml`. Trocá-lo com `--read-mode` funciona, mas mostra um aviso. O código de saída é o do `txf`; erros do próprio `txfs` usam o código 1.
+
+### Limitações
+
+Cada pipeline declara o que não faz. O `txfs` mostra esses avisos em `info`, em `download`, em `update` e a cada `exec`:
+
+```text
+limitações de demo_slug 0.1.2:
+  - junta tudo numa linha só: quebras de linha e espaços repetidos viram um espaço
+```
+
+Em `exec`, `download` e `update` eles saem no stderr, então não se misturam ao resultado. Em scripts, `txfs exec -q` os esconde. A explicação completa fica no `README.md` do pipeline, baixado junto com ele e visível com `txfs info <nome> --readme`.
 
 > Um pipeline pode ler e gravar arquivos no seu computador (`wtf`, `apf`, `ppf`, `inf`). Antes de executar um de alguém que você não conhece, baixe-o com `--text` e leia o `pipeline.tft`.
 

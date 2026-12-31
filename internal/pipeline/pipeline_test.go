@@ -58,6 +58,7 @@ author = "a"
 description = "d"
 min_version = "0.4.0"
 read_mode = "line"
+limitations = []
 typo = 1
 [dependencies]
 outro = "^1.0.0"
@@ -71,6 +72,14 @@ outro = "^1.0.0"
 	}
 	if !slices.Equal(unknown, []string{"typo"}) {
 		t.Errorf("desconhecidas = %q", unknown)
+	}
+
+	for _, limitations := range [][]string{nil, {""}, {"duas\nlinhas"}, {"cor \x1b[31m"}} {
+		invalid := meta
+		invalid.Limitations = limitations
+		if invalid.Validate() == nil {
+			t.Errorf("limitations %q aceito", limitations)
+		}
 	}
 
 	meta.Name = "../fuga"

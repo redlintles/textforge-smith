@@ -4,13 +4,14 @@ Cada pipeline do índice é uma pasta com o nome dele:
 
 ```text
 pipelines/<nome>/
-  meta.toml       descrição e dependências
+  meta.toml       descrição, limitações e dependências
+  README.md       explicação para quem vai usar
   pipeline.tft    a versão em texto
   pipeline.tfb    o bytecode, gerado pelo txfs upload
   tests.json      os testes
 ```
 
-Para publicar, você escreve os outros três. O `pipeline.tfb` é sempre gerado de novo a partir do texto, para que os dois nunca discordem.
+Para publicar, você escreve os outros quatro. O `pipeline.tfb` é sempre gerado de novo a partir do texto, para que os dois nunca discordem.
 
 ## meta.toml
 
@@ -21,6 +22,9 @@ author = "redlintles"
 description = "A pipeline for demonstration of textforge smith"
 min_version = "0.4.0"
 read_mode = "all"
+limitations = [
+  "junta tudo numa linha só: quebras de linha e espaços repetidos viram um espaço",
+]
 
 [dependencies]
 outro_pipeline = "^1.0.0"
@@ -33,6 +37,7 @@ outro_pipeline = "^1.0.0"
 | `author`, `description` | Obrigatórios. |
 | `min_version` | A versão mais antiga do TextForge que executa o pipeline. |
 | `read_mode` | Como o texto deve ser entregue ao pipeline (abaixo). |
+| `limitations` | Lista de avisos de uma linha sobre o que o pipeline não faz. Obrigatória, mas pode ser `[]`. |
 | `[dependencies]` | Os pipelines usados por `ppjn` e as versões aceitas. Só é preciso se houver algum. |
 
 ### read_mode
@@ -45,7 +50,16 @@ outro_pipeline = "^1.0.0"
 
 São os valores da opção `--read-mode` do `txf`. O modo muda o resultado: um `ate '!';` põe um `!` no fim do arquivo em `all`, e um em cada linha em `line`.
 
-O `txfs` aceita baixar e executar pipelines antigos, sem `read_mode`. Nesse caso ele avisa e usa `all`. Para publicar, o campo é obrigatório.
+O `txfs` aceita baixar e executar pipelines antigos, sem `read_mode`. Nesse caso ele avisa e usa `all`. Também aceita os sem `limitations` ou sem `README.md`. Para publicar, os três são obrigatórios.
+
+### limitations e README.md
+
+Os dois avisam o usuário, de formas diferentes:
+
+- `limitations` é curto e aparece a cada `txfs exec`. Ponha ali o que pode dar um resultado inesperado: "só reconhece datas no formato dd/mm/aaaa".
+- `README.md` é a explicação completa: o que o pipeline faz, um exemplo de entrada e saída e os detalhes de cada limitação.
+
+Se o pipeline usa outros por `ppjn`, inclua as limitações deles que também valem para o seu: o `exec` só mostra as do pipeline executado.
 
 ## Dependências e ppjn
 
@@ -74,7 +88,7 @@ O bytecode **embute** os pipelines que usa, na versão que existia quando foi pu
 
 ## O que o upload confere
 
-1. Os campos do `meta.toml`, sem chaves desconhecidas.
+1. Os campos do `meta.toml`, sem chaves desconhecidas, e se o `README.md` não está vazio.
 2. Se cada `ppjn` aponta para um pipeline declarado.
 3. Se a versão é maior que a do índice.
 4. Se o `txf` instalado atende ao `min_version`.

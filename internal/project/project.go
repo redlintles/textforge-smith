@@ -12,6 +12,7 @@ import (
 	"path/filepath"
 	"slices"
 
+	"github.com/redlintles/textforge-smith/internal/index"
 	"github.com/redlintles/textforge-smith/internal/pipeline"
 )
 
@@ -52,6 +53,19 @@ func (p *Project) Init() (created bool, err error) {
 // Path é o caminho de um arquivo de um pipeline.
 func (p *Project) Path(name, file string) string {
 	return filepath.Join(p.Dir, PipelinesDir, name, file)
+}
+
+// Meta lê o meta.toml de um pipeline da pasta pipelines.
+func (p *Project) Meta(name string) (pipeline.Meta, error) {
+	data, err := os.ReadFile(p.Path(name, pipeline.MetaFile))
+	if err != nil {
+		return pipeline.Meta{}, err
+	}
+	meta, _, err := pipeline.ParseMeta(data)
+	if err != nil {
+		return pipeline.Meta{}, err
+	}
+	return meta, meta.CheckIdentity(name)
 }
 
 // Spec é um pedido da linha de comando: nome ou nome@versão.
@@ -209,6 +223,10 @@ func wantedFiles(entry Entry) []string {
 	if entry.Text {
 		files = append(files, pipeline.TextFile)
 	}
+	// Pipelines antigos não têm README; só cobramos o que foi instalado.
+	if _, ok := entry.Files[pipeline.ReadmeFile]; ok {
+		files = append(files, pipeline.ReadmeFile)
+	}
 	return files
 }
 
@@ -229,7 +247,7 @@ func (p *Project) guard(name string, force bool) error {
 	if force {
 		return nil
 	}
-	for _, file := range []string{pipeline.MetaFile, pipeline.BytecodeFile, pipeline.TextFile} {
+	for _, file := range []string{pipeline.MetaFile, pipeline.BytecodeFile, pipeline.TextFile, pipeline.ReadmeFile} {
 		data, err := os.ReadFile(p.Path(name, file))
 		if errors.Is(err, fs.ErrNotExist) {
 			continue
@@ -246,8 +264,16 @@ func (p *Project) guard(name string, force bool) error {
 
 func fetch(ctx context.Context, source Source, entry Entry) (map[string][]byte, error) {
 	files := map[string][]byte{}
-	for _, file := range wantedFiles(entry) {
+	wanted := wantedFiles(entry)
+	if !slices.Contains(wanted, pipeline.ReadmeFile) {
+		wanted = append(wanted, pipeline.ReadmeFile)
+	}
+	for _, file := range wanted {
 		data, err := source.File(ctx, entry.Commit, entry.Name, file)
+		_, expected := entry.Files[file]
+		if file == pipeline.ReadmeFile && !expected && errors.Is(err, index.ErrNotFound) {
+			continue
+		}
 		if err != nil {
 			return nil, err
 		}

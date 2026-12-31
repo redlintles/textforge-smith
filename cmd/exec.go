@@ -20,7 +20,7 @@ import (
 func newExecCmd(client *index.Client) *cobra.Command {
 	var (
 		name, input, output, readMode string
-		text                          bool
+		text, quiet                   bool
 	)
 	cmd := &cobra.Command{
 		Use:   "exec -p nome[@versão] [-f arquivo] [-o saída] [-- opções do txf]",
@@ -31,6 +31,9 @@ no txfs.toml, como em txfs download.
 
 Sem -f, lê a entrada padrão; sem -o, escreve na saída padrão. O nome também pode
 vir sem -p (txfs exec demo_slug), e -i é o mesmo que -f.
+
+As limitações que o autor do pipeline declarou aparecem no stderr, separadas do
+resultado. Use -q para escondê-las.
 
 O que vier depois de -- vai direto para o txf. O código de saída é o do próprio
 txf.`,
@@ -80,6 +83,10 @@ txf.`,
 			if err := runner.Require(cmd.Context(), meta); err != nil {
 				return err
 			}
+			if quiet {
+				log = io.Discard // só os avisos do txfs; os erros do txf continuam
+			}
+			printLimitations(log, meta)
 			mode, err := chooseMode(meta, pipeline.ReadMode(readMode), log)
 			if err != nil {
 				return err
@@ -93,7 +100,7 @@ txf.`,
 				txfArgs = append(txfArgs, "--output", output)
 			}
 			txfArgs = append(txfArgs, extra...)
-			return runner.Exec(cmd.InOrStdin(), cmd.OutOrStdout(), log, txfArgs...)
+			return runner.Exec(cmd.InOrStdin(), cmd.OutOrStdout(), cmd.ErrOrStderr(), txfArgs...)
 		},
 	}
 	cmd.Flags().StringVarP(&name, "pipeline", "p", "", "pipeline a executar: nome ou nome@versão")
@@ -103,6 +110,7 @@ txf.`,
 	cmd.MarkFlagsMutuallyExclusive("file", "input")
 	cmd.Flags().StringVarP(&output, "output", "o", "", "arquivo de saída (padrão: saída padrão)")
 	cmd.Flags().StringVarP(&readMode, "read-mode", "r", "", "trocar o modo de leitura do pipeline: all, line ou chunk-N")
+	cmd.Flags().BoolVarP(&quiet, "quiet", "q", false, "não mostrar limitações nem avisos do txfs")
 	cmd.Flags().BoolVarP(&text, "text", "t", false, "executar a versão em texto em vez do bytecode")
 	return cmd
 }
@@ -132,15 +140,8 @@ func ensureInstalled(ctx context.Context, p *project.Project, client *index.Clie
 		printChanges(log, changes)
 	}
 
-	data, err := os.ReadFile(p.Path(spec.Name, pipeline.MetaFile))
+	meta, err := p.Meta(spec.Name)
 	if err != nil {
-		return pipeline.Meta{}, err
-	}
-	meta, _, err := pipeline.ParseMeta(data)
-	if err != nil {
-		return pipeline.Meta{}, err
-	}
-	if err := meta.CheckIdentity(spec.Name); err != nil {
 		return pipeline.Meta{}, err
 	}
 	if spec.Constraint != "" {

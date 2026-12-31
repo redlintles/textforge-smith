@@ -11,4 +11,5 @@ Primeira versão completa.
 - `txfs <comando> help` mostra a ajuda do comando, como `--help`.
 - `txfs.toml` com os pipelines pedidos e `txfs.lock` com as versões exatas.
 - Dependências entre pipelines, declaradas em `[dependencies]` e conferidas contra as instruções `ppjn`.
+- Campo `limitations` no `meta.toml` e um `README.md` por pipeline, obrigatórios em `upload`. `info`, `download`, `update` e `exec` mostram as limitações; `exec -q` as esconde.
 - Campo `read_mode` no `meta.toml`, usado por `exec` e obrigatório em `upload`.

@@ -37,7 +37,7 @@ Só o bytecode é baixado; --text traz também a versão em texto.`,
 				return err
 			}
 			printChanges(cmd.OutOrStdout(), changes)
-			return nil
+			return printInstalledLimitations(cmd.ErrOrStderr(), p, changes)
 		},
 	}
 	cmd.Flags().BoolVarP(&text, "text", "t", false, "baixar também a versão em texto (pipeline.tft)")

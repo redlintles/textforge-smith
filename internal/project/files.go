@@ -83,7 +83,7 @@ func loadLock(path string) (map[string]Entry, error) {
 		}
 		// Os nomes viram caminhos no disco: só aceitamos os conhecidos.
 		for file := range entry.Files {
-			if !slices.Contains([]string{pipeline.MetaFile, pipeline.BytecodeFile, pipeline.TextFile}, file) {
+			if !slices.Contains([]string{pipeline.MetaFile, pipeline.BytecodeFile, pipeline.TextFile, pipeline.ReadmeFile}, file) {
 				return nil, fmt.Errorf("%s: arquivo inesperado %q em %s", LockFile, file, entry.Name)
 			}
 		}

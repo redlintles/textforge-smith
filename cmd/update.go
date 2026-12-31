@@ -36,7 +36,7 @@ nomes, atualiza todos. Para passar da faixa aceita, use txfs download nome@versÃ
 				return err
 			}
 			printChanges(cmd.OutOrStdout(), changes)
-			return nil
+			return printInstalledLimitations(cmd.ErrOrStderr(), p, changes)
 		},
 	}
 	cmd.Flags().BoolVar(&force, "force", false, "sobrescrever arquivos alterados por vocÃª")

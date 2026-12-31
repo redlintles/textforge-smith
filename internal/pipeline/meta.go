@@ -6,6 +6,8 @@ import (
 	"errors"
 	"fmt"
 	"regexp"
+	"strings"
+	"unicode"
 
 	"github.com/BurntSushi/toml"
 	"github.com/Masterminds/semver/v3"
@@ -17,6 +19,7 @@ const (
 	BytecodeFile = "pipeline.tfb"
 	TextFile     = "pipeline.tft"
 	TestsFile    = "tests.json"
+	ReadmeFile   = "README.md"
 )
 
 // HelpWord mostra a ajuda de um subcomando (txfs exec help), então não pode ser
@@ -27,12 +30,15 @@ var nameRegex = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]*$`)
 
 // Meta é o conteúdo do meta.toml.
 type Meta struct {
-	Name         string            `toml:"name"`
-	Version      string            `toml:"version"`
-	Author       string            `toml:"author"`
-	Description  string            `toml:"description"`
-	MinVersion   string            `toml:"min_version"`
-	ReadMode     ReadMode          `toml:"read_mode"`
+	Name        string   `toml:"name"`
+	Version     string   `toml:"version"`
+	Author      string   `toml:"author"`
+	Description string   `toml:"description"`
+	MinVersion  string   `toml:"min_version"`
+	ReadMode    ReadMode `toml:"read_mode"`
+	// Limitations são avisos curtos sobre o que o pipeline não faz. nil é um
+	// campo ausente; uma lista vazia diz que não há limitações conhecidas.
+	Limitations  []string          `toml:"limitations"`
 	Dependencies map[string]string `toml:"dependencies"`
 }
 
@@ -96,6 +102,14 @@ func (m Meta) Validate() error {
 	}
 	if err := m.ReadMode.Validate(); err != nil {
 		errs = append(errs, err)
+	}
+	if m.Limitations == nil {
+		errs = append(errs, errors.New("falta limitations; se não houver nenhuma, escreva limitations = []"))
+	}
+	for i, text := range m.Limitations {
+		if strings.TrimSpace(text) == "" || strings.ContainsFunc(text, unicode.IsControl) {
+			errs = append(errs, fmt.Errorf("limitations: o item %d precisa ser um texto de uma linha", i+1))
+		}
 	}
 	for name, constraint := range m.Dependencies {
 		if err := ValidateName(name); err != nil {

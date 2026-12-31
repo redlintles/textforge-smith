@@ -49,6 +49,12 @@ O npm pode instalar duas versões do mesmo pacote. Aqui não dá: `ppjn ../base/
 
 O sha256 do lock diz se um arquivo ainda é o que o `txfs` instalou. `install`, `update`, `remove` e `purge` param diante de um que não seja, porque você pode estar escrevendo um pipeline ali. O `purge` ainda pede confirmação, por ser o único que apaga também o `txfs.toml`.
 
+### Limitações no meta.toml, explicação no README
+
+O `txfs` precisa mostrar as limitações sem adivinhar onde elas estão num texto livre, então elas são uma lista no `meta.toml`. O README fica para pessoas. Um campo ausente (`nil`) é diferente de uma lista vazia (`[]`): o `upload` recusa o primeiro, para que o autor pense no assunto.
+
+Esses textos vêm de outras pessoas, então `printable` tira os caracteres de controle antes de mostrá-los no terminal.
+
 ### Upload por pull request
 
 O upload nunca escreve direto na `main` do índice, nem para quem tem permissão. O commit é montado pela API de dados do git (blob, árvore, commit, branch), sem clonar o repositório.
