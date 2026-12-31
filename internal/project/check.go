@@ -15,10 +15,10 @@ import (
 	"github.com/redlintles/textforge-smith/internal/index"
 )
 
-var errOffline = errors.New("a resposta não está no " + LockFile)
+var errOffline = errors.New("the answer is not in " + LockFile)
 
-// offline é um Source sem índice. Se a resolução precisar dele, o txfs.lock
-// não basta para atender ao txfs.toml.
+// offline is a Source without an index. If the resolution needs it, txfs.lock is
+// not enough to satisfy txfs.toml.
 type offline struct{}
 
 func (offline) Find(context.Context, string, func(*semver.Version) bool) (index.Release, error) {
@@ -29,20 +29,20 @@ func (offline) File(context.Context, string, string, string) ([]byte, error) {
 	return nil, errOffline
 }
 
-// Check compara txfs.toml, txfs.lock e a pasta pipelines, sem usar a rede nem
-// alterar nada, e devolve um problema por item. Lista vazia é tudo certo.
+// Check compares txfs.toml, txfs.lock and the pipelines folder, without using the
+// network or changing anything, and returns one item per problem. Empty is good.
 func (p *Project) Check(ctx context.Context) ([]string, error) {
 	var problems []string
 	resolved, err := resolve(ctx, offline{}, p.Manifest.Pipelines, p.Lock)
 	switch {
 	case errors.Is(err, errOffline):
-		problems = append(problems, fmt.Sprintf("%s não atende ao que o %s pede", LockFile, ManifestFile))
+		problems = append(problems, fmt.Sprintf("%s does not satisfy what %s asks for", LockFile, ManifestFile))
 	case err != nil:
 		return nil, err
 	default:
 		for _, name := range slices.Sorted(maps.Keys(p.Lock)) {
 			if _, needed := resolved[name]; !needed {
-				problems = append(problems, fmt.Sprintf("%s está no %s, mas ninguém mais o usa", name, LockFile))
+				problems = append(problems, fmt.Sprintf("%s is in %s, but nothing uses it anymore", name, LockFile))
 			}
 		}
 	}
@@ -50,24 +50,24 @@ func (p *Project) Check(ctx context.Context) ([]string, error) {
 	for _, name := range slices.Sorted(maps.Keys(p.Lock)) {
 		entry := p.Lock[name]
 		if r, ok := resolved[name]; ok {
-			entry.Text = r.Text // o txfs.toml pode ter passado a pedir o texto
+			entry.Text = r.Text // txfs.toml may have started asking for the text
 		}
 		for _, file := range wantedFiles(entry) {
 			data, err := os.ReadFile(p.Path(name, file))
 			switch {
 			case errors.Is(err, fs.ErrNotExist):
-				problems = append(problems, fmt.Sprintf("falta %s/%s", name, file))
+				problems = append(problems, fmt.Sprintf("missing %s/%s", name, file))
 			case err != nil:
 				return nil, err
 			case entry.Files[file] != hash(data):
-				problems = append(problems, fmt.Sprintf("%s/%s é diferente do que foi publicado", name, file))
+				problems = append(problems, fmt.Sprintf("%s/%s differs from what was published", name, file))
 			}
 		}
 	}
 	return problems, nil
 }
 
-// PurgeTargets lista o que o txfs mantém na pasta e existe no disco.
+// PurgeTargets lists what txfs keeps in the folder and exists on disk.
 func (p *Project) PurgeTargets() ([]string, error) {
 	var targets []string
 	for _, name := range []string{ManifestFile, LockFile} {
@@ -77,7 +77,7 @@ func (p *Project) PurgeTargets() ([]string, error) {
 			return nil, err
 		}
 	}
-	// Uma pasta pipelines sem txfs.toml nem txfs.lock pode ser de outro programa.
+	// A pipelines folder without txfs.toml or txfs.lock may belong to another program.
 	if len(targets) == 0 {
 		return nil, nil
 	}
@@ -89,8 +89,8 @@ func (p *Project) PurgeTargets() ([]string, error) {
 	return targets, nil
 }
 
-// UserFiles lista os arquivos da pasta pipelines que não vieram do índice ou
-// que mudaram depois de instalados.
+// UserFiles lists the files in the pipelines folder that did not come from the
+// index or that changed after being installed.
 func (p *Project) UserFiles() ([]string, error) {
 	root := filepath.Join(p.Dir, PipelinesDir)
 	installed := map[string]string{}
@@ -124,8 +124,8 @@ func (p *Project) UserFiles() ([]string, error) {
 	return files, err
 }
 
-// Purge apaga os alvos devolvidos por PurgeTargets. A pasta pipelines vai
-// primeiro: se algo falhar, o txfs.toml e o txfs.lock ainda a descrevem.
+// Purge deletes the targets returned by PurgeTargets. The pipelines folder goes
+// first: if something fails, txfs.toml and txfs.lock still describe it.
 func (p *Project) Purge(targets []string) error {
 	for _, target := range slices.Backward(targets) {
 		if err := os.RemoveAll(filepath.Join(p.Dir, target)); err != nil {

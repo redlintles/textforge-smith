@@ -14,10 +14,10 @@ import (
 func newUpdateCmd(client *index.Client) *cobra.Command {
 	var force bool
 	cmd := &cobra.Command{
-		Use:   "update [nome...]",
-		Short: "Atualiza pipelines dentro das versões aceitas pelo txfs.toml",
-		Long: `Troca as versões do txfs.lock pelas mais novas que o txfs.toml aceita. Sem
-nomes, atualiza todos. Para passar da faixa aceita, use txfs download nome@versão.`,
+		Use:   "update [name...]",
+		Short: "Update pipelines within the versions txfs.toml accepts",
+		Long: `Replaces the versions in txfs.lock with the newest ones txfs.toml accepts. Without
+names, updates all of them. To go past that range, use txfs download name@version.`,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			p, err := openProject()
 			if err != nil {
@@ -25,7 +25,7 @@ nomes, atualiza todos. Para passar da faixa aceita, use txfs download nome@vers�
 			}
 			for _, name := range args {
 				if _, ok := p.Lock[name]; !ok {
-					return fmt.Errorf("%s não está instalado", name)
+					return fmt.Errorf("%s is not installed", name)
 				}
 			}
 			if len(args) == 0 {
@@ -36,9 +36,9 @@ nomes, atualiza todos. Para passar da faixa aceita, use txfs download nome@vers�
 				return err
 			}
 			printChanges(cmd.OutOrStdout(), changes)
-			return nil
+			return printInstalledLimitations(cmd.ErrOrStderr(), p, changes)
 		},
 	}
-	cmd.Flags().BoolVar(&force, "force", false, "sobrescrever arquivos alterados por você")
+	cmd.Flags().BoolVar(&force, "force", false, "overwrite files you changed")
 	return cmd
 }

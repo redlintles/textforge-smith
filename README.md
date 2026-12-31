@@ -1,48 +1,48 @@
 # TextForge Smith
 
-`txfs` é o gerenciador de pipelines do [TextForge](https://crates.io/crates/textforge). Ele baixa pipelines do [índice](https://github.com/redlintles/textforge-smith-index), resolve as dependências entre eles, executa-os no modo de leitura certo e publica os seus.
+`txfs` is the pipeline manager for [TextForge](https://crates.io/crates/textforge). It downloads pipelines from the [index](https://github.com/redlintles/textforge-smith-index), resolves the dependencies between them, runs them in the right read mode and publishes yours.
 
-## Instalação
+## Installation
 
-Você precisa do Go 1.27.5 ou mais novo e, para `exec` e `upload`, do binário do TextForge:
+You need Go 1.27.5 or newer and, for `exec` and `upload`, the TextForge binary:
 
 ```sh
 cargo install textforge --features cli
 ```
 
-A partir de uma cópia deste repositório:
+Then install `txfs`:
 
 ```sh
-go install ./cmd/txfs
+go install github.com/redlintles/textforge-smith/cmd/txfs@main
 ```
 
-O binário vai para a pasta `bin` do `go env GOPATH`, que precisa estar no seu `PATH`.
+The binary goes to the `bin` folder of `go env GOPATH`, which must be in your `PATH`.
 
-## Começo rápido
+## Quick start
 
 ```sh
-txfs list --remote                  # o que existe no índice
-txfs info demo_slug                 # detalhes, com o modo de leitura
-echo "banana" | txfs exec demo_slug # baixa, se preciso, e executa
+txfs list --remote                     # what the index has
+txfs info demo_slug                    # details, with the read mode and limitations
+echo "banana" | txfs exec -p demo_slug # downloads it if needed, and runs it
 ```
 
-## Comandos
+## Commands
 
-| Comando | O que faz |
+| Command | What it does |
 |---|---|
-| `txfs init` | Cria o `txfs.toml` e a pasta `pipelines` na pasta atual. É opcional: `download` e `exec` também os criam. |
-| `txfs download nome[@versão]...` | Baixa pipelines e dependências e os anota no `txfs.toml`. `--text` traz também o `pipeline.tft`. |
-| `txfs install` | Refaz a pasta `pipelines` a partir do `txfs.toml` e do `txfs.lock` e confere o resultado. |
-| `txfs check` | Confere os arquivos instalados, sem rede e sem alterar nada. |
-| `txfs update [nome...]` | Troca as versões travadas pelas mais novas que o `txfs.toml` aceita. |
-| `txfs remove nome...` | Remove pipelines e as dependências que sobraram sem uso. |
-| `txfs purge` | Apaga o `txfs.toml`, o `txfs.lock` e a pasta `pipelines`, depois de confirmar. |
-| `txfs list [--remote]` | Lista os instalados ou os do índice. |
-| `txfs info nome[@versão]` | Mostra o `meta.toml` de um pipeline do índice. |
-| `txfs exec nome[@versão]` | Executa um pipeline com o `txf`, baixando-o antes se faltar. |
-| `txfs upload pasta [--dry-run]` | Confere um pipeline, abre um pull request no índice e mostra o link. |
+| `txfs init` | Creates `txfs.toml` and the `pipelines` folder in the current folder. Optional: `download` and `exec` also create them. |
+| `txfs download name[@version]...` | Downloads pipelines and their dependencies and records them in `txfs.toml`. `--text` also brings `pipeline.tft`. |
+| `txfs install` | Rebuilds the `pipelines` folder from `txfs.toml` and `txfs.lock` and checks the result. |
+| `txfs check` | Checks the installed files, without using the network or changing anything. |
+| `txfs update [name...]` | Replaces the locked versions with the newest ones `txfs.toml` accepts. |
+| `txfs remove name...` | Removes pipelines and the dependencies left unused. |
+| `txfs purge` | Deletes `txfs.toml`, `txfs.lock` and the `pipelines` folder, after confirmation. |
+| `txfs list [--remote]` | Lists the installed pipelines or those in the index. |
+| `txfs info name[@version]` | Shows the `meta.toml` of a pipeline in the index, with its limitations. `--readme` shows its README. |
+| `txfs exec -p name[@version] [-f file] [-o output]` | Runs a pipeline with `txf`, downloading it first if missing. |
+| `txfs upload folder [--dry-run]` | Checks a pipeline, opens a pull request in the index and prints the link. |
 
-`txfs help` lista os comandos. Para ver a ajuda de um deles, com opções e exemplos, use qualquer uma destas formas:
+`txfs help` lists the commands. For the options and examples of one of them, use any of these:
 
 ```sh
 txfs exec help
@@ -50,80 +50,94 @@ txfs exec --help
 txfs help exec
 ```
 
-### Executar
+### Running
 
-`exec` lê a entrada padrão e escreve na saída padrão. Use `-i` e `-o` para arquivos, e `--` para passar opções direto ao `txf`:
-
-```sh
-txfs exec demo_slug -i entrada.txt -o saida.txt
-txfs exec demo_slug -i entrada.txt -- --debug
-```
-
-O modo de leitura vem do `meta.toml`. Trocá-lo com `--read-mode` funciona, mas mostra um aviso. O código de saída é o do `txf`; erros do próprio `txfs` usam o código 1.
-
-> Um pipeline pode ler e gravar arquivos no seu computador (`wtf`, `apf`, `ppf`, `inf`). Antes de executar um de alguém que você não conhece, baixe-o com `--text` e leia o `pipeline.tft`.
-
-### Refazer e conferir
-
-Ao clonar um projeto que já tem `txfs.toml` e `txfs.lock`, rode `txfs install`: ele baixa as mesmas versões e confere o sha256 de cada arquivo. `txfs check` só confere e termina com código 1 se achar um problema, o que serve para scripts e CI.
-
-### Apagar tudo
-
-`txfs purge` lista o que vai apagar e pede confirmação (`--yes` a dispensa). Se houver em `pipelines` arquivos criados ou alterados por você, ele para e os mostra; `--force` os apaga também. Não dá para desfazer.
-
-### Publicar
+Without `-f`, `exec` reads standard input; without `-o`, it writes to standard output. Whatever comes after `--` goes straight to `txf`:
 
 ```sh
-txfs upload meu_pipeline --dry-run  # só confere
-txfs upload meu_pipeline            # confere e abre o pull request
+txfs exec -p demo_slug -f input.txt -o output.txt
+echo "banana" | txfs exec -p demo_slug
+txfs exec -p demo_slug -f input.txt -- --debug
 ```
 
-Todo pipeline entra no índice por pull request. O `upload` só abre o pull request e mostra o link; a versão fica disponível depois que ele for revisado e aceito.
+The name also works without `-p` (`txfs exec demo_slug`), and `-i` is the same as `-f`. Note that in `txf`, `-f` is the pipeline; in `txfs`, it is the input file.
 
-O formato da pasta e tudo o que é conferido estão em [docs/formato.md](docs/formato.md). O token do GitHub vem de `GITHUB_TOKEN`, de `GH_TOKEN` ou do `gh auth login`.
+The read mode comes from `meta.toml`. Overriding it with `--read-mode` works, but prints a warning. The exit status is the one `txf` returns; errors from `txfs` itself use status 1.
 
-## Arquivos do projeto
+### Limitations
 
-O `txfs` trabalha sempre na pasta em que foi chamado:
+Each pipeline declares what it does not do. `txfs` shows these warnings in `info`, `download`, `update` and on every `exec`:
 
 ```text
-txfs.toml       o que você pediu, como um package.json
-txfs.lock       as versões exatas escolhidas, com commit e sha256
-pipelines/      os arquivos baixados
+limitations of demo_slug 0.1.3:
+  - joins everything into one line: line breaks and repeated spaces become one space
+```
+
+In `exec`, `download` and `update` they go to stderr, so they never mix with the result. In scripts, `txfs exec -q` hides them. The full explanation is in the pipeline's `README.md`, downloaded with it and shown by `txfs info <name> --readme`.
+
+> A pipeline can read and write files on your computer (`wtf`, `apf`, `ppf`, `inf`). Before running one from someone you do not know, download it with `--text` and read its `pipeline.tft`.
+
+### Rebuilding and checking
+
+After cloning a project that already has `txfs.toml` and `txfs.lock`, run `txfs install`: it downloads the same versions and checks the sha256 of every file. `txfs check` only checks, and exits with status 1 if it finds a problem, which suits scripts and CI.
+
+### Deleting everything
+
+`txfs purge` lists what it will delete and asks for confirmation (`--yes` skips it). If `pipelines` contains files you created or changed, it stops and lists them; `--force` deletes them too. It cannot be undone.
+
+### Publishing
+
+```sh
+txfs upload my_pipeline --dry-run  # only checks
+txfs upload my_pipeline            # checks and opens the pull request
+```
+
+Every pipeline enters the index through a pull request. `upload` only opens it and prints the link; the version is available after the pull request is reviewed and merged.
+
+The folder format and everything that is checked are in [docs/format.md](docs/format.md). The GitHub token comes from `GITHUB_TOKEN`, `GH_TOKEN` or `gh auth login`.
+
+## Project files
+
+`txfs` always works in the folder where it was called:
+
+```text
+txfs.toml       what you asked for, like a package.json
+txfs.lock       the exact versions chosen, with commit and sha256
+pipelines/      the downloaded files
 ```
 
 ```toml
 [pipelines.demo_slug]
 version = "^0.1.0"
-text = true          # opcional: baixar também o pipeline.tft
+text = true          # optional: also download pipeline.tft
 ```
 
-| `version` | Aceita |
+| `version` | Accepts |
 |---|---|
-| `0.1.0` | só essa versão |
-| `^0.1.0` | de 0.1.0 até antes de 0.2.0 |
-| `^1.2.0` | de 1.2.0 até antes de 2.0.0 |
-| `~1.2.0` | de 1.2.0 até antes de 1.3.0 |
-| `*` | qualquer uma |
+| `0.1.0` | only that version |
+| `^0.1.0` | from 0.1.0 up to, but not including, 0.2.0 |
+| `^1.2.0` | from 1.2.0 up to, but not including, 2.0.0 |
+| `~1.2.0` | from 1.2.0 up to, but not including, 1.3.0 |
+| `*` | any |
 
-Guarde `txfs.toml` e `txfs.lock` no git. A pasta `pipelines` pode ficar de fora: `txfs install` a refaz igual. O `txfs` regrava o `txfs.toml` a cada mudança, e comentários seus nele se perdem.
+Commit `txfs.toml` and `txfs.lock`. The `pipelines` folder can stay out of git: `txfs install` rebuilds it identically. `txfs` rewrites `txfs.toml` on every change, so your comments in it are lost.
 
-O `txfs` não sobrescreve nem apaga um pipeline que você criou ou alterou dentro de `pipelines`, a menos que receba `--force`.
+`txfs` does not overwrite or delete a pipeline you created or changed inside `pipelines` unless you pass `--force`.
 
-## Variáveis de ambiente
+## Environment variables
 
-| Variável | Uso |
+| Variable | Use |
 |---|---|
-| `GITHUB_TOKEN`, `GH_TOKEN` | Publicar. Para baixar é opcional e aumenta o limite de requisições do GitHub, que sem token é de 60 por hora. |
-| `TXFS_TXF` | Caminho de um `txf` fora do `PATH`. |
+| `GITHUB_TOKEN`, `GH_TOKEN` | Publishing. Optional for downloads, where it raises GitHub's rate limit, which is 60 requests per hour without a token. |
+| `TXFS_TXF` | Path of a `txf` outside the `PATH`. |
 
-O `txfs` não lê arquivos `.env`.
+`txfs` does not read `.env` files.
 
-## Desenvolvimento
+## Development
 
 ```sh
-go test ./...   # os testes que executam pipelines são pulados sem o txf
+go test ./...   # tests that run pipelines are skipped without txf
 go vet ./...
 ```
 
-[docs/arquitetura.md](docs/arquitetura.md) explica como o código se divide e o porquê de cada decisão. As mudanças de cada versão estão no [CHANGELOG.md](CHANGELOG.md).
+[docs/architecture.md](docs/architecture.md) explains how the code is divided and why each decision was made. The changes in each version are in [CHANGELOG.md](CHANGELOG.md).

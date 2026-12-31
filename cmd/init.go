@@ -11,7 +11,7 @@ import (
 func newInitCmd() *cobra.Command {
 	return &cobra.Command{
 		Use:   "init",
-		Short: "Cria o txfs.toml e a pasta pipelines na pasta atual",
+		Short: "Create txfs.toml and the pipelines folder in the current folder",
 		Args:  cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			p, err := openProject()
@@ -23,9 +23,9 @@ func newInitCmd() *cobra.Command {
 				return err
 			}
 			if created {
-				fmt.Fprintln(cmd.OutOrStdout(), "criado", project.ManifestFile)
+				fmt.Fprintln(cmd.OutOrStdout(), "created", project.ManifestFile)
 			} else {
-				fmt.Fprintln(cmd.OutOrStdout(), project.ManifestFile, "já existe")
+				fmt.Fprintln(cmd.OutOrStdout(), project.ManifestFile, "already exists")
 			}
 			return nil
 		},

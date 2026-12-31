@@ -19,19 +19,19 @@ import (
 func newUploadCmd(client *index.Client) *cobra.Command {
 	var dryRun bool
 	cmd := &cobra.Command{
-		Use:   "upload pasta",
-		Short: "Confere um pipeline e abre um pull request no índice",
-		Long: `Confere um pipeline, gera o bytecode a partir do texto, roda os testes e abre
-um pull request no índice, mostrando o link. Nada entra no índice direto: a
-versão fica disponível quando o pull request for revisado e aceito.
+		Use:   "upload folder",
+		Short: "Check a pipeline and open a pull request in the index",
+		Long: `Checks a pipeline, compiles its text to bytecode, runs its tests and opens a pull
+request in the index, printing the link. Nothing goes into the index directly:
+the version is available once the pull request is reviewed and merged.
 
-A pasta precisa ter meta.toml, pipeline.tft e tests.json. Também vale o nome de
-um pipeline da pasta pipelines. Sem permissão de escrita no índice, o envio passa
-por um fork na sua conta.
+The folder needs meta.toml, README.md, pipeline.tft and tests.json. The name of a
+pipeline in the pipelines folder also works. Without write access to the index,
+the upload goes through a fork in your account.
 
-O token vem de GITHUB_TOKEN, de GH_TOKEN ou de gh auth login.`,
-		Example: `  txfs upload pipelines/meu_pipeline --dry-run
-  txfs upload pipelines/meu_pipeline`,
+The token comes from GITHUB_TOKEN, GH_TOKEN or gh auth login.`,
+		Example: `  txfs upload pipelines/my_pipeline --dry-run
+  txfs upload pipelines/my_pipeline`,
 		Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			dir := args[0]
@@ -46,9 +46,9 @@ O token vem de GITHUB_TOKEN, de GH_TOKEN ou de gh auth login.`,
 			if err != nil {
 				return err
 			}
-			fmt.Fprintf(cmd.OutOrStdout(), "%s %s conferido, modo de leitura %s\n", meta.Name, meta.Version, meta.ReadMode.Describe())
+			fmt.Fprintf(cmd.OutOrStdout(), "%s %s checked, read mode %s\n", meta.Name, meta.Version, meta.ReadMode.Describe())
 			if dryRun {
-				fmt.Fprintln(cmd.OutOrStdout(), "nada foi enviado (--dry-run)")
+				fmt.Fprintln(cmd.OutOrStdout(), "nothing was sent (--dry-run)")
 				return nil
 			}
 
@@ -61,10 +61,10 @@ O token vem de GITHUB_TOKEN, de GH_TOKEN ou de gh auth login.`,
 			if err != nil {
 				return err
 			}
-			fmt.Fprintln(cmd.OutOrStdout(), "pull request aberto:", link)
+			fmt.Fprintln(cmd.OutOrStdout(), "pull request opened:", link)
 			return nil
 		},
 	}
-	cmd.Flags().BoolVar(&dryRun, "dry-run", false, "só conferir, sem enviar nada")
+	cmd.Flags().BoolVar(&dryRun, "dry-run", false, "only check, send nothing")
 	return cmd
 }

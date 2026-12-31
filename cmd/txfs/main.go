@@ -1,4 +1,4 @@
-// O comando txfs baixa, publica e executa pipelines do TextForge.
+// Command txfs downloads, publishes and runs TextForge pipelines.
 package main
 
 import (
@@ -16,7 +16,7 @@ func main() {
 	os.Exit(run())
 }
 
-// run existe separada de main porque os.Exit não executa os defers.
+// run is separate from main because os.Exit does not run deferred calls.
 func run() int {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
 	defer stop()
@@ -26,12 +26,12 @@ func run() int {
 		return 0
 	}
 
-	// O txf já explicou o próprio erro: só repassamos o código de saída.
+	// txf has already explained its error: only pass its exit status on.
 	var exit *txf.ExitError
 	if errors.As(err, &exit) {
 		return exit.Code
 	}
 
-	fmt.Fprintln(os.Stderr, "erro:", err)
+	fmt.Fprintln(os.Stderr, "error:", err)
 	return 1
 }

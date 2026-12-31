@@ -24,7 +24,7 @@ func accept(t *testing.T, expr string) func(*semver.Version) bool {
 func TestFindUsesGitHistory(t *testing.T) {
 	server := indextest.New(t)
 	first := server.Publish("a", "1.0.0")
-	server.Commit("a", map[string][]byte{"meta.toml": []byte("quebrado")})
+	server.Commit("a", map[string][]byte{"meta.toml": []byte("broken")})
 	server.Publish("a", "2.0.0")
 	server.Publish("b", "1.0.0")
 
@@ -32,18 +32,18 @@ func TestFindUsesGitHistory(t *testing.T) {
 		expr, version string
 	}{{"*", "2.0.0"}, {"^1.0.0", "1.0.0"}, {"^3.0.0", ""}}
 	for _, c := range cases {
-		release, err := server.Client("segredo").Find(context.Background(), "a", accept(t, c.expr))
+		release, err := server.Client("secret").Find(context.Background(), "a", accept(t, c.expr))
 		if c.version == "" {
 			if !errors.Is(err, index.ErrNoVersion) {
-				t.Errorf("%s: erro = %v", c.expr, err)
+				t.Errorf("%s: error = %v", c.expr, err)
 			}
 			continue
 		}
 		if err != nil || release.Meta.Version != c.version {
-			t.Errorf("%s: %q, %v; esperado %q", c.expr, release.Meta.Version, err, c.version)
+			t.Errorf("%s: %q, %v; want %q", c.expr, release.Meta.Version, err, c.version)
 		}
 		if c.version == "1.0.0" && release.Commit != first {
-			t.Errorf("commit = %s, esperado %s", release.Commit, first)
+			t.Errorf("commit = %s, want %s", release.Commit, first)
 		}
 	}
 }
@@ -52,10 +52,10 @@ func TestFindUnknown(t *testing.T) {
 	server := indextest.New(t)
 	server.Publish("a", "1.0.0")
 	if _, err := server.Client("").Find(context.Background(), "x", accept(t, "*")); !errors.Is(err, index.ErrNotFound) {
-		t.Errorf("erro = %v", err)
+		t.Errorf("error = %v", err)
 	}
 	if _, err := server.Client("").Find(context.Background(), "../a", accept(t, "*")); err == nil {
-		t.Error("nome com ../ aceito")
+		t.Error("name with ../ accepted")
 	}
 }
 
@@ -70,27 +70,27 @@ func TestList(t *testing.T) {
 }
 
 func TestOpenPullRequest(t *testing.T) {
-	for canPush, owner := range map[bool]string{true: index.Owner, false: "visitante"} {
+	for canPush, owner := range map[bool]string{true: index.Owner, false: "visitor"} {
 		server := indextest.New(t)
 		server.CanPush = canPush
 		server.Publish("a", "1.0.0")
-		sub := index.Submission{Name: "novo", Version: "0.1.0", Files: map[string][]byte{"pipeline.tfb": {0, 255, 1}}}
+		sub := index.Submission{Name: "new", Version: "0.1.0", Files: map[string][]byte{"pipeline.tfb": {0, 255, 1}}}
 
-		if _, err := server.Client("segredo").OpenPullRequest(context.Background(), sub); err != nil {
+		if _, err := server.Client("secret").OpenPullRequest(context.Background(), sub); err != nil {
 			t.Fatal(err)
 		}
-		if want := owner + ":txfs/novo-0.1.0"; server.PullHead != want {
-			t.Errorf("head = %q, esperado %q", server.PullHead, want)
+		if want := owner + ":txfs/new-0.1.0"; server.PullHead != want {
+			t.Errorf("head = %q, want %q", server.PullHead, want)
 		}
 		files := server.PullFiles()
-		if string(files["pipelines/novo/pipeline.tfb"]) != "\x00\xff\x01" {
-			t.Error("o binário não chegou intacto")
+		if string(files["pipelines/new/pipeline.tfb"]) != "\x00\xff\x01" {
+			t.Error("the binary file did not arrive intact")
 		}
 		if files["pipelines/a/meta.toml"] == nil {
-			t.Error("o commit apagou outros pipelines")
+			t.Error("the commit deleted other pipelines")
 		}
-		if _, err := server.Client("segredo").OpenPullRequest(context.Background(), sub); err == nil {
-			t.Error("a mesma versão foi enviada duas vezes")
+		if _, err := server.Client("secret").OpenPullRequest(context.Background(), sub); err == nil {
+			t.Error("the same version was sent twice")
 		}
 	}
 }

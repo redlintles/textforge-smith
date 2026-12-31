@@ -15,7 +15,7 @@ func newListCmd(client *index.Client) *cobra.Command {
 	var remote bool
 	cmd := &cobra.Command{
 		Use:   "list",
-		Short: "Lista os pipelines instalados ou, com --remote, os do índice",
+		Short: "List the installed pipelines or, with --remote, those in the index",
 		Args:  cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if remote {
@@ -34,13 +34,13 @@ func newListCmd(client *index.Client) *cobra.Command {
 				return err
 			}
 			if len(p.Lock) == 0 {
-				fmt.Fprintln(cmd.ErrOrStderr(), "nenhum pipeline instalado")
+				fmt.Fprintln(cmd.ErrOrStderr(), "no pipelines installed")
 				return nil
 			}
 			table := tabwriter.NewWriter(cmd.OutOrStdout(), 0, 0, 2, ' ', 0)
-			fmt.Fprintln(table, "NOME\tVERSÃO\tPEDIDO")
+			fmt.Fprintln(table, "NAME\tVERSION\tREQUESTED")
 			for _, name := range slices.Sorted(maps.Keys(p.Lock)) {
-				asked := "dependência"
+				asked := "dependency"
 				if req, ok := p.Manifest.Pipelines[name]; ok {
 					asked = req.Version
 				}
@@ -49,6 +49,6 @@ func newListCmd(client *index.Client) *cobra.Command {
 			return table.Flush()
 		},
 	}
-	cmd.Flags().BoolVarP(&remote, "remote", "r", false, "listar os pipelines do índice")
+	cmd.Flags().BoolVarP(&remote, "remote", "r", false, "list the pipelines in the index")
 	return cmd
 }

@@ -16,20 +16,20 @@ func newPurgeCmd() *cobra.Command {
 	var yes, force bool
 	cmd := &cobra.Command{
 		Use:   "purge",
-		Short: "Apaga tudo do txfs na pasta atual",
-		Long: `Apaga o txfs.toml, o txfs.lock e a pasta pipelines da pasta atual, depois de
-pedir confirmação. Não dá para desfazer.
+		Short: "Delete everything txfs keeps in the current folder",
+		Long: `Deletes txfs.toml, txfs.lock and the pipelines folder from the current folder,
+after asking for confirmation. It cannot be undone.
 
-Se houver em pipelines arquivos criados ou alterados por você, nada é apagado
-sem --force.`,
+If pipelines contains files you created or changed, nothing is deleted without
+--force.`,
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			p, err := openProject()
 			if err != nil {
 				if !force {
-					return fmt.Errorf("%w\nuse --force para apagar mesmo assim", err)
+					return fmt.Errorf("%w\nuse --force to delete anyway", err)
 				}
-				// Com um txfs.toml quebrado, tudo em pipelines conta como do usuário.
+				// With a broken txfs.toml, everything in pipelines counts as the user's.
 				dir, err := os.Getwd()
 				if err != nil {
 					return err
@@ -41,7 +41,7 @@ sem --force.`,
 				return err
 			}
 			if len(targets) == 0 {
-				fmt.Fprintln(cmd.OutOrStdout(), "nada do txfs nesta pasta")
+				fmt.Fprintln(cmd.OutOrStdout(), "nothing from txfs in this folder")
 				return nil
 			}
 			mine, err := p.UserFiles()
@@ -49,30 +49,30 @@ sem --force.`,
 				return err
 			}
 			if len(mine) > 0 && !force {
-				return fmt.Errorf("estes arquivos foram criados ou alterados por você:\n  %s\nuse --force para apagá-los também", strings.Join(mine, "\n  "))
+				return fmt.Errorf("you created or changed these files:\n  %s\nuse --force to delete them too", strings.Join(mine, "\n  "))
 			}
 
 			if !yes {
 				out := cmd.ErrOrStderr()
-				fmt.Fprintf(out, "Apagar de %s: %s\n", p.Dir, strings.Join(targets, ", "))
+				fmt.Fprintf(out, "Delete from %s: %s\n", p.Dir, strings.Join(targets, ", "))
 				for _, file := range mine {
-					fmt.Fprintf(out, "  inclui um arquivo seu: %s\n", file)
+					fmt.Fprintf(out, "  includes a file of yours: %s\n", file)
 				}
-				fmt.Fprint(out, "Não dá para desfazer. Continuar? [s/N] ")
-				// Sem resposta (EOF), o texto fica vazio e vale como não.
+				fmt.Fprint(out, "This cannot be undone. Continue? [y/N] ")
+				// Without an answer (EOF) the text stays empty and counts as no.
 				answer, _ := bufio.NewReader(cmd.InOrStdin()).ReadString('\n')
-				if a := strings.ToLower(strings.TrimSpace(answer)); a != "s" && a != "sim" {
-					return errors.New("cancelado, nada foi apagado")
+				if a := strings.ToLower(strings.TrimSpace(answer)); a != "y" && a != "yes" {
+					return errors.New("cancelled, nothing was deleted")
 				}
 			}
 			if err := p.Purge(targets); err != nil {
 				return err
 			}
-			fmt.Fprintln(cmd.OutOrStdout(), "apagado:", strings.Join(targets, ", "))
+			fmt.Fprintln(cmd.OutOrStdout(), "deleted:", strings.Join(targets, ", "))
 			return nil
 		},
 	}
-	cmd.Flags().BoolVarP(&yes, "yes", "y", false, "não pedir confirmação")
-	cmd.Flags().BoolVar(&force, "force", false, "apagar também arquivos criados ou alterados por você")
+	cmd.Flags().BoolVarP(&yes, "yes", "y", false, "do not ask for confirmation")
+	cmd.Flags().BoolVar(&force, "force", false, "also delete files you created or changed")
 	return cmd
 }

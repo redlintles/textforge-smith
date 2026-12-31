@@ -1,11 +1,11 @@
-# Segredos locais (GITHUB_TOKEN)
+# Local secrets (GITHUB_TOKEN)
 .env
 
-# Binário gerado por `go build`
+# Binary built by `go build`
 /txfs
 /dist/
 
-# Criados ao rodar o txfs dentro do próprio repositório
+# Created when running txfs inside this repository
 /pipelines/
 /txfs.toml
 /txfs.lock

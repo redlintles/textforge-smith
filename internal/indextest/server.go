@@ -1,5 +1,5 @@
-// Package indextest imita, em memória, a parte da API do GitHub que o txfs
-// usa. Serve só aos testes.
+// Package indextest imitates, in memory, the part of the GitHub API that txfs
+// uses. It is only for tests.
 package indextest
 
 import (
@@ -16,13 +16,13 @@ import (
 	"github.com/redlintles/textforge-smith/internal/index"
 )
 
-// Server é um índice falso. Cada Commit guarda uma foto completa dos arquivos.
+// Server is a fake index. Each commit holds a full snapshot of the files.
 type Server struct {
-	CanPush  bool   // o token pode escrever no índice?
-	PullHead string // head do último pull request aberto
+	CanPush  bool   // can the token write to the index?
+	PullHead string // head of the last pull request opened
 	Requests int
 
-	commits  []commit // do mais antigo ao mais novo
+	commits  []commit // oldest first
 	branches map[string]string
 	blobs    map[string][]byte
 	trees    map[string]map[string][]byte
@@ -35,7 +35,7 @@ type commit struct {
 	changed []string
 }
 
-// New inicia o servidor, encerrado no fim do teste.
+// New starts the server, closed at the end of the test.
 func New(t *testing.T) *Server {
 	s := &Server{
 		CanPush:  true,
@@ -49,14 +49,14 @@ func New(t *testing.T) *Server {
 	return s
 }
 
-// Client devolve um cliente ligado ao servidor.
+// Client returns a client connected to the server.
 func (s *Server) Client(token string) *index.Client {
 	client := index.New(token)
 	client.APIURL, client.RawURL = s.url, s.url+"/raw"
 	return client
 }
 
-// Commit grava arquivos de um pipeline e devolve o sha. Conteúdo nil apaga.
+// Commit writes files of a pipeline and returns the sha. nil content deletes.
 func (s *Server) Commit(name string, files map[string][]byte) string {
 	snapshot := map[string][]byte{}
 	if len(s.commits) > 0 {
@@ -77,18 +77,18 @@ func (s *Server) Commit(name string, files map[string][]byte) string {
 	return sha
 }
 
-// Publish grava uma versão mínima, com dependências no formato "nome = '^1.0'".
+// Publish writes a minimal version, with dependencies like "name = '^1.0'".
 func (s *Server) Publish(name, version string, dependencies ...string) string {
 	meta := fmt.Sprintf("name = %q\nversion = %q\nauthor = \"a\"\ndescription = \"d\"\nmin_version = \"0.4.0\"\nread_mode = \"all\"\n[dependencies]\n%s\n",
 		name, version, strings.Join(dependencies, "\n"))
 	return s.Commit(name, map[string][]byte{
 		"meta.toml":    []byte(meta),
-		"pipeline.tfb": []byte("bytecode de " + name + " " + version),
+		"pipeline.tfb": []byte("bytecode of " + name + " " + version),
 		"pipeline.tft": []byte("ate ' " + name + "';\n"),
 	})
 }
 
-// PullFiles devolve os arquivos da branch do último pull request.
+// PullFiles returns the files in the branch of the last pull request.
 func (s *Server) PullFiles() map[string][]byte {
 	_, branch, _ := strings.Cut(s.PullHead, ":")
 	return s.trees[s.branches[branch]]
@@ -99,7 +99,7 @@ func (s *Server) handle(w http.ResponseWriter, r *http.Request) {
 	path := r.URL.Path
 	if rest, ok := strings.CutPrefix(path, "/raw/"+index.Owner+"/"+index.Repo+"/"); ok {
 		if r.Header.Get("Authorization") != "" {
-			http.Error(w, "token enviado ao servidor de arquivos", http.StatusBadRequest)
+			http.Error(w, "token sent to the file server", http.StatusBadRequest)
 			return
 		}
 		sha, file, _ := strings.Cut(rest, "/")
@@ -149,7 +149,7 @@ func (s *Server) handle(w http.ResponseWriter, r *http.Request) {
 		}
 		reply(w, list)
 	case key == "POST forks":
-		reply(w, map[string]any{"name": index.Repo, "owner": map[string]string{"login": "visitante"}})
+		reply(w, map[string]any{"name": index.Repo, "owner": map[string]string{"login": "visitor"}})
 	case key == "POST merge-upstream":
 		reply(w, map[string]string{})
 	case key == "GET git/commits/"+head.sha:
@@ -172,7 +172,7 @@ func (s *Server) handle(w http.ResponseWriter, r *http.Request) {
 		s.trees[sha] = files
 		reply(w, map[string]string{"sha": sha})
 	case key == "POST git/commits":
-		reply(w, map[string]any{"sha": body["tree"]}) // commit e árvore dividem o sha
+		reply(w, map[string]any{"sha": body["tree"]}) // commit and tree share the sha
 	case key == "POST git/refs":
 		branch := strings.TrimPrefix(body["ref"].(string), "refs/heads/")
 		if _, exists := s.branches[branch]; exists {

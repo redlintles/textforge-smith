@@ -11,19 +11,19 @@ import (
 	"time"
 )
 
-// Submission é o que será proposto ao índice.
+// Submission is what will be proposed to the index.
 type Submission struct {
 	Name    string
 	Version string
-	Body    string            // descrição do pull request
-	Files   map[string][]byte // nome do arquivo -> conteúdo
+	Body    string            // pull request description
+	Files   map[string][]byte // file name -> content
 }
 
-// OpenPullRequest envia os arquivos num único commit e abre um pull request no
-// índice, devolvendo o link. Quem não pode escrever no índice passa por um fork.
+// OpenPullRequest sends the files in a single commit and opens a pull request in
+// the index, returning its link. Without write access, it goes through a fork.
 func (c *Client) OpenPullRequest(ctx context.Context, sub Submission) (string, error) {
 	if c.Token == "" {
-		return "", errors.New("publicar exige um token do GitHub: defina GITHUB_TOKEN ou entre com `gh auth login`")
+		return "", errors.New("publishing needs a GitHub token: set GITHUB_TOKEN or sign in with `gh auth login`")
 	}
 	owner, err := c.writableOwner(ctx)
 	if err != nil {
@@ -31,7 +31,7 @@ func (c *Client) OpenPullRequest(ctx context.Context, sub Submission) (string, e
 	}
 	base, err := c.branchCommit(ctx, owner)
 	if err != nil {
-		return "", fmt.Errorf("lendo a branch %s de %s: %w", Branch, owner, err)
+		return "", fmt.Errorf("reading branch %s of %s: %w", Branch, owner, err)
 	}
 	title := fmt.Sprintf("%s %s", sub.Name, sub.Version)
 	commit, err := c.createCommit(ctx, owner, base, title, sub)
@@ -43,7 +43,7 @@ func (c *Client) OpenPullRequest(ctx context.Context, sub Submission) (string, e
 	err = c.api(ctx, http.MethodPost, repoPath(owner)+"/git/refs",
 		map[string]string{"ref": "refs/heads/" + branch, "sha": commit}, nil)
 	if err != nil {
-		return "", fmt.Errorf("criando a branch %s em %s (um envio anterior dessa versão pode estar aberto): %w", branch, owner, err)
+		return "", fmt.Errorf("creating branch %s in %s (an earlier upload of this version may still be open): %w", branch, owner, err)
 	}
 
 	var pr struct {
@@ -56,13 +56,13 @@ func (c *Client) OpenPullRequest(ctx context.Context, sub Submission) (string, e
 		"body":  sub.Body,
 	}, &pr)
 	if err != nil {
-		return "", fmt.Errorf("abrindo o pull request (a branch %s já foi criada em %s): %w", branch, owner, err)
+		return "", fmt.Errorf("opening the pull request (branch %s already exists in %s): %w", branch, owner, err)
 	}
 	return pr.URL, nil
 }
 
-// writableOwner devolve o dono do repositório onde a branch será criada: o
-// próprio índice, se o token pode escrever nele, ou um fork atualizado.
+// writableOwner returns the owner of the repository where the branch will be
+// created: the index itself, if the token can write to it, or an updated fork.
 func (c *Client) writableOwner(ctx context.Context) (string, error) {
 	var repo struct {
 		Permissions struct {
@@ -70,7 +70,7 @@ func (c *Client) writableOwner(ctx context.Context) (string, error) {
 		} `json:"permissions"`
 	}
 	if err := c.api(ctx, http.MethodGet, repoPath(Owner), nil, &repo); err != nil {
-		return "", fmt.Errorf("consultando o índice: %w", err)
+		return "", fmt.Errorf("reading the index: %w", err)
 	}
 	if repo.Permissions.Push {
 		return Owner, nil
@@ -83,14 +83,14 @@ func (c *Client) writableOwner(ctx context.Context) (string, error) {
 		} `json:"owner"`
 	}
 	if err := c.api(ctx, http.MethodPost, repoPath(Owner)+"/forks", struct{}{}, &fork); err != nil {
-		return "", fmt.Errorf("criando o fork: %w", err)
+		return "", fmt.Errorf("creating the fork: %w", err)
 	}
 	if fork.Name != Repo {
-		return "", fmt.Errorf("seu fork do índice se chama %q; renomeie-o para %q", fork.Name, Repo)
+		return "", fmt.Errorf("your fork of the index is named %q; rename it to %q", fork.Name, Repo)
 	}
 
-	// O GitHub cria o fork em segundo plano, então a primeira sincronização
-	// pode falhar por alguns segundos.
+	// GitHub creates the fork in the background, so the first sync may fail for a
+	// few seconds.
 	owner := fork.Owner.Login
 	var err error
 	for range 10 {
@@ -104,11 +104,11 @@ func (c *Client) writableOwner(ctx context.Context) (string, error) {
 		case <-time.After(2 * time.Second):
 		}
 	}
-	return "", fmt.Errorf("sincronizando o fork de %s: %w", owner, err)
+	return "", fmt.Errorf("syncing the fork of %s: %w", owner, err)
 }
 
-// createCommit monta blobs, árvore e commit pela API de dados do git, sem
-// precisar clonar o índice.
+// createCommit builds blobs, tree and commit through the git data API, without
+// cloning the index.
 func (c *Client) createCommit(ctx context.Context, owner, parent, message string, sub Submission) (string, error) {
 	var parentCommit struct {
 		Tree struct {
@@ -116,7 +116,7 @@ func (c *Client) createCommit(ctx context.Context, owner, parent, message string
 		} `json:"tree"`
 	}
 	if err := c.api(ctx, http.MethodGet, repoPath(owner)+"/git/commits/"+parent, nil, &parentCommit); err != nil {
-		return "", fmt.Errorf("lendo o commit base: %w", err)
+		return "", fmt.Errorf("reading the base commit: %w", err)
 	}
 
 	type object struct {
@@ -136,7 +136,7 @@ func (c *Client) createCommit(ctx context.Context, owner, parent, message string
 			"encoding": "base64",
 		}, &blob)
 		if err != nil {
-			return "", fmt.Errorf("enviando %s: %w", file, err)
+			return "", fmt.Errorf("sending %s: %w", file, err)
 		}
 		entries = append(entries, treeEntry{
 			Path: "pipelines/" + sub.Name + "/" + file, Mode: "100644", Type: "blob", SHA: blob.SHA,
@@ -147,12 +147,12 @@ func (c *Client) createCommit(ctx context.Context, owner, parent, message string
 	err := c.api(ctx, http.MethodPost, repoPath(owner)+"/git/trees",
 		map[string]any{"base_tree": parentCommit.Tree.SHA, "tree": entries}, &tree)
 	if err != nil {
-		return "", fmt.Errorf("criando a árvore: %w", err)
+		return "", fmt.Errorf("creating the tree: %w", err)
 	}
 	err = c.api(ctx, http.MethodPost, repoPath(owner)+"/git/commits",
 		map[string]any{"message": message, "tree": tree.SHA, "parents": []string{parent}}, &commit)
 	if err != nil {
-		return "", fmt.Errorf("criando o commit: %w", err)
+		return "", fmt.Errorf("creating the commit: %w", err)
 	}
 	return commit.SHA, nil
 }

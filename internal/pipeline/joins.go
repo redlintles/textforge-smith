@@ -5,11 +5,11 @@ import (
 	"strings"
 )
 
-// Joins devolve os caminhos usados pelas instruções ppjn de um pipeline em
-// texto, inclusive as aninhadas (iter 2 times ppjn x;).
+// Joins returns the paths used by the ppjn instructions of a text pipeline,
+// nested ones included (iter 2 times ppjn x;).
 //
-// Só um ppjn fora de aspas conta. Se a palavra "ppjn" for um parâmetro comum,
-// escreva-a entre aspas, senão ela é lida aqui como instrução.
+// Only an unquoted ppjn counts. If the word "ppjn" is an ordinary parameter,
+// quote it, or it is read here as an instruction.
 func Joins(source string) []string {
 	var paths []string
 	for _, words := range splitInstructions(source) {
@@ -22,9 +22,9 @@ func Joins(source string) []string {
 	return paths
 }
 
-// JoinTarget traduz o caminho de um ppjn para o nome do pipeline. Como o ppjn
-// parte da pasta do arquivo que o contém, no índice e na pasta pipelines local
-// um vizinho é sempre ../<nome>/pipeline.tfb (ou .tft).
+// JoinTarget turns the path of a ppjn into a pipeline name. Since ppjn starts from
+// the folder of the file that contains it, a neighbor is always
+// ../<name>/pipeline.tfb (or .tft), both in the index and in the local folder.
 func JoinTarget(joinPath string) (name string, ok bool) {
 	parts := strings.Split(path.Clean(joinPath), "/")
 	if len(parts) != 3 || parts[0] != ".." {
@@ -41,9 +41,9 @@ type word struct {
 	quoted bool
 }
 
-// splitInstructions segue as regras de docs/text-syntax.md do TextForge:
-// aspas simples literais, escapes com \, ; no fim da instrução e comentários
-// com // (no começo da instrução) ou # (no começo de uma palavra).
+// splitInstructions follows the rules of TextForge's docs/text-syntax.md: literal
+// single quotes, escapes with \, ; at the end of an instruction, and comments
+// with // (at the start of an instruction) or # (at the start of a word).
 func splitInstructions(source string) [][]word {
 	source = strings.TrimPrefix(source, "\ufeff")
 
@@ -53,7 +53,7 @@ func splitInstructions(source string) [][]word {
 		current      strings.Builder
 		inWord       bool
 		quoted       bool
-		quote        rune // 0 fora de aspas
+		quote        rune // 0 outside quotes
 	)
 	endWord := func() {
 		if inWord {

@@ -14,8 +14,8 @@ import (
 	"github.com/redlintles/textforge-smith/internal/pipeline"
 )
 
-// Source é de onde vêm os pipelines. Em produção é o *index.Client; nos testes,
-// um índice em memória.
+// Source is where pipelines come from: *index.Client in production, a fake index
+// in tests.
 type Source interface {
 	Find(ctx context.Context, name string, accept func(*semver.Version) bool) (index.Release, error)
 	File(ctx context.Context, commit, name, file string) ([]byte, error)
@@ -23,24 +23,24 @@ type Source interface {
 
 const maxRounds = 100
 
-// demand junta tudo o que se exige de um pipeline.
+// demand gathers everything required of a pipeline.
 type demand struct {
 	constraints []constraint
 	text        bool
 }
 
 type constraint struct {
-	from string // quem pediu, para a mensagem de erro
+	from string // who asked, for the error message
 	expr string
 }
 
-// resolve escolhe uma única versão de cada pipeline que atenda a todos que
-// dependem dele. Uma só porque o ppjn usa caminhos fixos (../nome/...), então
-// duas versões não caberiam na mesma pasta.
+// resolve picks a single version of each pipeline that satisfies everything that
+// depends on it. Only one because ppjn uses fixed paths (../name/...), so two
+// versions would not fit in the same folder.
 //
-// A cada rodada, recalcula as exigências a partir das versões escolhidas na
-// anterior, e termina quando nada mais muda. Dependências circulares não a
-// prendem: um nome já visitado não é visitado de novo.
+// Each round recomputes the demands from the versions chosen in the previous one,
+// until nothing changes. Circular dependencies do not trap it: a name already
+// visited is not visited again.
 func resolve(ctx context.Context, source Source, roots map[string]Requirement, locked map[string]Entry) (map[string]Entry, error) {
 	chosen := map[string]Entry{}
 	for range maxRounds {
@@ -60,10 +60,10 @@ func resolve(ctx context.Context, source Source, roots map[string]Requirement, l
 		}
 		chosen = next
 	}
-	return nil, errors.New("não foi possível estabilizar as dependências; fixe versões exatas no " + ManifestFile)
+	return nil, errors.New("could not settle the dependencies; pin exact versions in " + ManifestFile)
 }
 
-// collect percorre o grafo a partir dos pipelines pedidos pelo usuário.
+// collect walks the graph from the pipelines requested by the user.
 func collect(roots map[string]Requirement, chosen map[string]Entry) map[string]demand {
 	demands := map[string]demand{}
 	type visit struct {
@@ -97,15 +97,15 @@ func collect(roots map[string]Requirement, chosen map[string]Entry) map[string]d
 				d.constraints = append(d.constraints, c)
 			}
 			demands[dep] = d
-			// Quem quer o texto pode seguir um ppjn para o texto do vizinho.
+			// Whoever wants the text may follow a ppjn to the text of a neighbor.
 			queue = append(queue, visit{dep, current.text})
 		}
 	}
 	return demands
 }
 
-// pick prefere a versão do lock, depois a da rodada anterior, e só então
-// consulta o índice.
+// pick prefers the version in the lock, then the one from the previous round, and
+// only then asks the index.
 func pick(ctx context.Context, source Source, name string, d demand, locked, chosen map[string]Entry) (Entry, error) {
 	accept, err := d.accept(name)
 	if err != nil {
@@ -124,7 +124,7 @@ func pick(ctx context.Context, source Source, name string, d demand, locked, cho
 
 	release, err := source.Find(ctx, name, accept)
 	if errors.Is(err, index.ErrNoVersion) {
-		return Entry{}, fmt.Errorf("%w a %s", err, d)
+		return Entry{}, fmt.Errorf("%w %s", err, d)
 	}
 	if err != nil {
 		return Entry{}, err
@@ -147,7 +147,7 @@ func (d demand) accept(name string) (func(*semver.Version) bool, error) {
 	for _, c := range d.constraints {
 		p, err := semver.NewConstraint(c.expr)
 		if err != nil {
-			return nil, fmt.Errorf("%s pede %s %q: %w", c.from, name, c.expr, err)
+			return nil, fmt.Errorf("%s asks for %s %q: %w", c.from, name, c.expr, err)
 		}
 		parsed = append(parsed, p)
 	}
@@ -164,14 +164,14 @@ func (d demand) accept(name string) (func(*semver.Version) bool, error) {
 func (d demand) String() string {
 	var parts []string
 	for _, c := range d.constraints {
-		parts = append(parts, fmt.Sprintf("%s (pedido por %s)", c.expr, c.from))
+		parts = append(parts, fmt.Sprintf("%s (requested by %s)", c.expr, c.from))
 	}
-	return strings.Join(parts, " e ")
+	return strings.Join(parts, " and ")
 }
 
-// dependencies une as dependências do meta.toml às encontradas nos ppjn do
-// texto. O `txfs upload` exige que sejam declaradas; a segunda fonte cobre
-// pipelines colocados à mão no índice, que valem como "qualquer versão".
+// dependencies joins the dependencies in meta.toml with those found in the ppjn
+// instructions of the text. `txfs upload` requires them to be declared; the second
+// source covers pipelines added to the index by hand, and means "any version".
 func dependencies(ctx context.Context, source Source, release index.Release) (map[string]string, error) {
 	deps := maps.Clone(release.Meta.Dependencies)
 	if deps == nil {
@@ -190,7 +190,7 @@ func dependencies(ctx context.Context, source Source, release index.Release) (ma
 	}
 	for dep := range deps {
 		if err := pipeline.ValidateName(dep); err != nil {
-			return nil, fmt.Errorf("dependência de %s: %w", name, err)
+			return nil, fmt.Errorf("dependency of %s: %w", name, err)
 		}
 	}
 	return deps, nil
