@@ -31,7 +31,7 @@ the upload goes through a fork in your account.
 
 The token comes from GITHUB_TOKEN, GH_TOKEN or gh auth login.`,
 		Example: `  txfs upload pipelines/my_pipeline --dry-run
-    txfs upload pipelines/my_pipeline`,
+  txfs upload pipelines/my_pipeline`,
 		Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			dir := args[0]

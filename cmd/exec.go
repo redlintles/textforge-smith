@@ -39,7 +39,7 @@ Whatever comes after -- goes straight to txf. The exit status is the one txf
 returns.`,
 		Example: `  txfs exec -p demo_slug -f input.txt -o output.txt
   echo "banana" | txfs exec -p demo_slug
-    txfs exec -p demo_slug -f input.txt -- --debug`,
+  txfs exec -p demo_slug -f input.txt -- --debug`,
 		Args: func(cmd *cobra.Command, args []string) error {
 			own := len(args)
 			if dash := cmd.ArgsLenAtDash(); dash >= 0 {
